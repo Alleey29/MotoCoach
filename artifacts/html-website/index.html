@@ -244,6 +244,19 @@ function msToDisplay(ms) {
   return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${t}`;
 }
 
+function msToSpeechParts(ms) {
+  const tenths=Math.floor(ms/100);
+  const m=Math.floor(tenths/600);
+  const s=((tenths%600)/10).toFixed(1);
+  return {m,s};
+}
+
+function msToSignedSeconds(ms) {
+  const sign=ms>=0?'+':'';
+  const seconds=(Math.trunc(ms/100)/10).toFixed(1);
+  return `${sign}${seconds}`;
+}
+
 function parseTarget(str) {
   const m=str.match(/(\d+):(\d+)\.(\d)/);
   return m ? parseInt(m[1])*60000+parseInt(m[2])*1000+parseInt(m[3])*100 : 105000;
@@ -257,21 +270,20 @@ function speak(text) {
   setTimeout(()=>window.speechSynthesis.speak(u),50);
 }
 
-function speakLap(lapMs, lapNum) {
-  const m=Math.floor(lapMs/60000), s=((lapMs%60000)/1000).toFixed(1);
+function speakLap(lapMs, lapNum, isPB, previousLap) {
+  const {m,s}=msToSpeechParts(lapMs);
   let msg='';
   if(document.getElementById('v-laptime').checked)
     msg += m>0 ? `Varv ${lapNum}. ${m} minut ${s} sekunder. ` : `Varv ${lapNum}. ${s} sekunder. `;
-  if(document.getElementById('v-delta').checked && state.lapTimes.length>1) {
-    const prev=Math.min(...state.lapTimes.slice(0,-1)), d=lapMs-prev, ds=Math.abs(d/1000).toFixed(1);
-    msg += d<-0.5 ? `${ds} sekunder snabbare. ` : d>0.5 ? `${ds} sekunder långsammare. ` : `Samma tid. `;
+  if(document.getElementById('v-delta').checked && previousLap!==null) {
+    const d=lapMs-previousLap, ds=Math.abs(Math.trunc(d/100)/10).toFixed(1);
+    msg += d<-50 ? `${ds} sekunder snabbare. ` : d>50 ? `${ds} sekunder långsammare. ` : `Samma tid. `;
   }
   if(document.getElementById('v-target').checked) {
-    const d=lapMs-state.targetMs, ds=Math.abs(d/1000).toFixed(1);
+    const d=lapMs-state.targetMs, ds=Math.abs(Math.trunc(d/100)/10).toFixed(1);
     msg += d<0 ? `${ds} under mål. ` : `${ds} över mål. `;
   }
-  const isPB=!state.bestLap||lapMs<state.bestLap;
-  if(isPB&&state.lapTimes.length>1&&document.getElementById('v-pb').checked) msg+='Nytt personbästa! ';
+  if(isPB&&lapNum>1&&document.getElementById('v-pb').checked) msg+='Nytt personbästa! ';
   if(msg) speak(msg.trim());
 }
 
@@ -398,19 +410,20 @@ function updateTimer() {
   document.getElementById('bigTimer').textContent=msToDisplay(elapsed);
   document.getElementById('bigTimer').className='big-time running';
   if(state.bestLap) {
-    const d=elapsed-state.bestLap, sign=d>=0?'+':'';
+    const d=elapsed-state.bestLap;
     const el=document.getElementById('deltaVsBest');
-    el.textContent=`${sign}${(d/1000).toFixed(1)}s vs bästa`;
+    el.textContent=`${msToSignedSeconds(d)}s vs bästa`;
     el.className='delta-val '+(d<0?'faster':'slower');
   }
-  const dt=elapsed-state.targetMs, sign2=dt>=0?'+':'';
+  const dt=elapsed-state.targetMs;
   const dtEl=document.getElementById('deltaVsTarget');
-  dtEl.textContent=`${sign2}${(dt/1000).toFixed(1)}s vs mål`;
+  dtEl.textContent=`${msToSignedSeconds(dt)}s vs mål`;
   dtEl.className='delta-val '+(dt<0?'faster':'slower');
 }
 
 function recordLap(lapMs) {
   const lapNum=state.lapTimes.length+1;
+  const previousLap=state.lapTimes.length>0?state.lapTimes[state.lapTimes.length-1]:null;
   const isPB=!state.bestLap||lapMs<state.bestLap;
   if(isPB) state.bestLap=lapMs;
   state.lapTimes.push(lapMs);
@@ -421,7 +434,7 @@ function recordLap(lapMs) {
   document.getElementById('sc-best').textContent=msToDisplay(state.bestLap);
   const avg=state.lapTimes.reduce((a,b)=>a+b,0)/state.lapTimes.length;
   document.getElementById('sc-avg').textContent=msToDisplay(avg);
-  speakLap(lapMs,lapNum);
+  speakLap(lapMs,lapNum,isPB,previousLap);
   renderLapList();
   if(isPB&&lapNum>1) showToast('🏆 NYTT PERSONBÄSTA!');
   else showToast(`Varv ${lapNum}: ${msToDisplay(lapMs)}`);
@@ -446,7 +459,7 @@ function renderLapList() {
     return `<div class="${cls}">
       <span class="lap-num">${i+1}</span>
       <span class="lap-time">${msToDisplay(t)}</span>
-      ${delta!==null?`<span class="lap-delta ${delta<0?'faster':'slower'}">${delta>0?'+':''}${(delta/1000).toFixed(1)}s</span>`:'<span></span>'}
+      ${delta!==null?`<span class="lap-delta ${delta<0?'faster':'slower'}">${msToSignedSeconds(delta)}s</span>`:'<span></span>'}
       ${isBest?'<span class="lap-badge best">BÄSTA</span>':''}
     </div>`;
   }).join('');
