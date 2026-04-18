@@ -220,11 +220,13 @@
     <input class="field-input" type="text" id="trackNameInput" placeholder="Ex: Huskvarna MX">
     <div class="field-label">Måltid per varv (MM:SS.s)</div>
     <input class="field-input" type="text" id="targetInput" value="01:45.0">
+    <div class="field-label">Säg total körtid efter minuter</div>
+    <input class="field-input" type="text" id="totalCalloutInput" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
   </div>
   <div class="settings-section">
     <div class="settings-title">🎙️ RÖSTCOACH</div>
     <div class="toggle-row"><div class="toggle-info"><div class="toggle-label">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="v-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
-    <div class="toggle-row"><div class="toggle-info"><div class="toggle-label">Delta vs bästa</div><div class="toggle-sub">Snabbare eller långsammare</div></div><label class="toggle"><input type="checkbox" id="v-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+    <div class="toggle-row"><div class="toggle-info"><div class="toggle-label">Diffar</div><div class="toggle-sub">Föregående varv och snabbaste varv</div></div><label class="toggle"><input type="checkbox" id="v-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
     <div class="toggle-row"><div class="toggle-info"><div class="toggle-label">Delta vs mål</div><div class="toggle-sub">Jämför mot måltid</div></div><label class="toggle"><input type="checkbox" id="v-target"><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
     <div class="toggle-row"><div class="toggle-info"><div class="toggle-label">Nytt personbästa</div><div class="toggle-sub">Fira när du slår rekordet</div></div><label class="toggle"><input type="checkbox" id="v-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
   </div>
@@ -232,8 +234,9 @@
 </div>
 <script>
 const state = {
-  session:false, lapTimes:[], bestLap:null, lapStart:null,
+  session:false, waitingForFirstCrossing:false, lapTimes:[], bestLap:null, lapStart:null, sessionStart:null,
   timerInterval:null, targetMs:105000, trackName:'',
+  totalCalloutMinutes:[10,15,20,25], nextTotalCalloutIndex:0,
   lastPos:null, gpsWatcher:null, gpsStarted:false,
   linePoints:[], lineActive:false, drawMode:false,
   lastCrossTime:0, lastCrossSide:null, crossCooldown:15000
@@ -260,6 +263,15 @@ function msToSignedSeconds(ms) {
 function parseTarget(str) {
   const m=str.match(/(\d+):(\d+)\.(\d)/);
   return m ? parseInt(m[1])*60000+parseInt(m[2])*1000+parseInt(m[3])*100 : 105000;
+}
+
+function parseTotalCalloutMinutes(str) {
+  const values=str
+    .split(/[,\s]+/)
+    .map(v=>parseInt(v,10))
+    .filter(v=>Number.isFinite(v)&&v>0)
+    .sort((a,b)=>a-b);
+  return [...new Set(values)].length?[...new Set(values)]:[10,15,20,25];
 }
 
 let preferredVoice=null;
@@ -323,22 +335,36 @@ function speakWithPause(firstText, secondText, pauseMs=700) {
   setTimeout(()=>window.speechSynthesis.speak(first),120);
 }
 
-function speakLap(lapMs, lapNum, isPB, previousLap) {
+function speakSequence(parts, pauseMs=700) {
+  if(!window.speechSynthesis) return;
+  const clean=parts.map(p=>p.trim()).filter(Boolean);
+  if(clean.length===0) return;
+  const utterances=clean.map(createUtterance);
+  utterances.forEach((u,i)=>{
+    if(i<utterances.length-1) u.onend=()=>setTimeout(()=>window.speechSynthesis.speak(utterances[i+1]),pauseMs);
+  });
+  window.speechSynthesis.cancel();
+  setTimeout(()=>window.speechSynthesis.speak(utterances[0]),120);
+}
+
+function diffSpeech(ms) {
+  const value=Math.abs(Math.trunc(ms/100)/10).toFixed(1);
+  if(Math.abs(ms)<50) return 'Plus minus 0.0';
+  return ms<0?`Minus ${value}`:`Plus ${value}`;
+}
+
+function speakLap(lapMs, lapNum, previousLap, previousBest) {
   const {m,s}=msToSpeechParts(lapMs);
-  let lapMsg='';
-  let followUpMsg='';
+  const parts=[];
   if(document.getElementById('v-laptime').checked)
-    lapMsg = m>0 ? `Varv ${lapNum}. ${m} minut ${s} sekunder.` : `Varv ${lapNum}. ${s} sekunder.`;
-  if(document.getElementById('v-delta').checked && previousLap!==null) {
-    const d=lapMs-previousLap, ds=Math.abs(Math.trunc(d/100)/10).toFixed(1);
-    followUpMsg += d<-50 ? `Minus ${ds} sekunder. ` : d>50 ? `Plus ${ds} sekunder. ` : `Samma tid. `;
+    parts.push(m>0 ? `Varv ${lapNum}. ${m} minut ${s} sekunder.` : `Varv ${lapNum}. ${s} sekunder.`);
+  if(document.getElementById('v-delta').checked) {
+    const previousDiff=previousLap===null?0:lapMs-previousLap;
+    const bestDiff=previousBest===null?0:lapMs-previousBest;
+    parts.push(diffSpeech(previousDiff));
+    parts.push(diffSpeech(bestDiff));
   }
-  if(document.getElementById('v-target').checked) {
-    const d=lapMs-state.targetMs, ds=Math.abs(Math.trunc(d/100)/10).toFixed(1);
-    followUpMsg += d<0 ? `${ds} under mål. ` : `${ds} över mål. `;
-  }
-  if(isPB&&lapNum>1&&document.getElementById('v-pb').checked) followUpMsg+='Nytt personbästa! ';
-  speakWithPause(lapMsg.trim(),followUpMsg.trim(),700);
+  speakSequence(parts,700);
 }
 
 function showToast(msg,duration=2500) {
@@ -422,10 +448,15 @@ function sideOfLine(x1,y1,x2,y2,px,py) {
 }
 
 function triggerLapCrossing() {
-  if(!state.lapStart) return;
-  const lapMs=Date.now()-state.lapStart;
+  const now=Date.now();
+  if(!state.lapStart) {
+    startActiveTiming(now);
+    flashScreen();
+    return;
+  }
+  const lapMs=now-state.lapStart;
   if(lapMs<5000) return;
-  state.lapStart=Date.now();
+  state.lapStart=now;
   recordLap(lapMs);
   flashScreen();
 }
@@ -435,19 +466,31 @@ function toggleSession() {
 }
 
 function startSession() {
-  state.session=true; state.lapTimes=[]; state.bestLap=null;
-  state.lapStart=Date.now(); state.lastCrossSide=null; state.lastCrossTime=0;
+  state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
+  state.lastCrossSide=null; state.lastCrossTime=0;
   const btn=document.getElementById('mainBtn');
   btn.textContent='STOPP SESSION'; btn.className='btn btn-stop';
   document.getElementById('manualBtn').disabled=false;
   state.timerInterval=setInterval(updateTimer,100);
-  speak('Session startad. Lycka till!');
-  showToast('✓ Session startad');
+  document.getElementById('bigTimer').textContent='00:00.0';
+  document.getElementById('bigTimer').className='big-time';
+  speak('Session redo. Första passering startar tidtagningen.');
+  showToast('✓ Redo – kör till startlinjen');
   renderLapList();
+}
+
+function startActiveTiming(now=Date.now()) {
+  state.waitingForFirstCrossing=false;
+  state.lapStart=now;
+  state.sessionStart=now;
+  state.lastCrossTime=now;
+  speak('Tidtagning startad.');
+  showToast('✓ Tidtagning startad');
 }
 
 function stopSession() {
   state.session=false;
+  state.waitingForFirstCrossing=false;
   clearInterval(state.timerInterval);
   const btn=document.getElementById('mainBtn');
   btn.textContent='STARTA SESSION'; btn.className='btn btn-start';
@@ -459,10 +502,18 @@ function stopSession() {
 }
 
 function updateTimer() {
-  if(!state.lapStart) return;
+  if(!state.lapStart) {
+    if(state.session&&state.waitingForFirstCrossing) {
+      document.getElementById('bigTimer').textContent='00:00.0';
+      document.getElementById('deltaVsBest').textContent='väntar på passering';
+      document.getElementById('deltaVsTarget').textContent='första passering startar';
+    }
+    return;
+  }
   const elapsed=Date.now()-state.lapStart;
   document.getElementById('bigTimer').textContent=msToDisplay(elapsed);
   document.getElementById('bigTimer').className='big-time running';
+  speakTotalTimeIfNeeded(Date.now());
   if(state.bestLap) {
     const d=elapsed-state.bestLap;
     const el=document.getElementById('deltaVsBest');
@@ -478,6 +529,7 @@ function updateTimer() {
 function recordLap(lapMs) {
   const lapNum=state.lapTimes.length+1;
   const previousLap=state.lapTimes.length>0?state.lapTimes[state.lapTimes.length-1]:null;
+  const previousBest=state.bestLap;
   const isPB=!state.bestLap||lapMs<state.bestLap;
   if(isPB) state.bestLap=lapMs;
   state.lapTimes.push(lapMs);
@@ -488,7 +540,7 @@ function recordLap(lapMs) {
   document.getElementById('sc-best').textContent=msToDisplay(state.bestLap);
   const avg=state.lapTimes.reduce((a,b)=>a+b,0)/state.lapTimes.length;
   document.getElementById('sc-avg').textContent=msToDisplay(avg);
-  speakLap(lapMs,lapNum,isPB,previousLap);
+  speakLap(lapMs,lapNum,previousLap,previousBest);
   renderLapList();
   if(isPB&&lapNum>1) showToast('🏆 NYTT PERSONBÄSTA!');
   else showToast(`Varv ${lapNum}: ${msToDisplay(lapMs)}`);
@@ -496,6 +548,11 @@ function recordLap(lapMs) {
 
 function manualLap() {
   if(!state.session) return;
+  if(!state.lapStart) {
+    startActiveTiming();
+    flashScreen();
+    return;
+  }
   const lapMs=Date.now()-state.lapStart;
   if(lapMs<3000) return;
   state.lapStart=Date.now();
@@ -504,7 +561,15 @@ function manualLap() {
 
 function renderLapList() {
   const list=document.getElementById('lapList');
-  if(state.lapTimes.length===0) { list.innerHTML='<div style="text-align:center;padding:24px 0;color:var(--muted);font-size:13px;">Starta en session för att börja mäta</div>'; return; }
+  if(state.lapTimes.length===0) {
+    const text=state.session&&state.waitingForFirstCrossing
+      ? 'Redo i depån – första passering startar tidtagningen'
+      : state.session
+        ? 'Tidtagning startad – nästa passering blir första varvtiden'
+        : 'Starta en session för att börja mäta';
+    list.innerHTML=`<div style="text-align:center;padding:24px 0;color:var(--muted);font-size:13px;">${text}</div>`;
+    return;
+  }
   const minT=Math.min(...state.lapTimes);
   list.innerHTML=[...state.lapTimes].reverse().map((t,ri)=>{
     const i=state.lapTimes.length-ri-1, isBest=t===minT&&state.lapTimes.length>1;
@@ -600,8 +665,20 @@ function centerOnMe() {
 function saveSettings() {
   state.targetMs=parseTarget(document.getElementById('targetInput').value);
   state.trackName=document.getElementById('trackNameInput').value;
+  state.totalCalloutMinutes=parseTotalCalloutMinutes(document.getElementById('totalCalloutInput').value);
+  document.getElementById('totalCalloutInput').value=state.totalCalloutMinutes.join(',');
   showToast('✓ Inställningar sparade');
   switchTab('session');
+}
+
+function speakTotalTimeIfNeeded(now) {
+  if(!state.sessionStart||state.nextTotalCalloutIndex>=state.totalCalloutMinutes.length) return;
+  const elapsedMinutes=(now-state.sessionStart)/60000;
+  const nextMinute=state.totalCalloutMinutes[state.nextTotalCalloutIndex];
+  if(elapsedMinutes>=nextMinute) {
+    speak(`${nextMinute} minuter körtid.`);
+    state.nextTotalCalloutIndex++;
+  }
 }
 
 function updateStats() {
