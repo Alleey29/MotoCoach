@@ -262,12 +262,49 @@ function parseTarget(str) {
   return m ? parseInt(m[1])*60000+parseInt(m[2])*1000+parseInt(m[3])*100 : 105000;
 }
 
+let preferredVoice=null;
+
+function choosePreferredVoice() {
+  if(!window.speechSynthesis) return null;
+  const voices=window.speechSynthesis.getVoices();
+  if(!voices.length) return null;
+  const svVoices=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('sv'));
+  const pool=svVoices.length?svVoices:voices;
+  const preferredNames=['alva','klara','google svenska','siri','premium','enhanced'];
+  return pool
+    .map(v=>{
+      const name=(v.name||'').toLowerCase();
+      let score=0;
+      if((v.lang||'').toLowerCase()==='sv-se') score+=20;
+      if(v.localService) score+=8;
+      preferredNames.forEach((p,i)=>{ if(name.includes(p)) score+=12-i; });
+      if(name.includes('compact')) score-=10;
+      if(name.includes('novelty')) score-=20;
+      return {voice:v,score};
+    })
+    .sort((a,b)=>b.score-a.score)[0].voice;
+}
+
+function getPreferredVoice() {
+  preferredVoice=preferredVoice||choosePreferredVoice();
+  return preferredVoice;
+}
+
+if(window.speechSynthesis) {
+  window.speechSynthesis.onvoiceschanged=()=>{ preferredVoice=choosePreferredVoice(); };
+}
+
 function speak(text) {
   if(!window.speechSynthesis) return;
   const u=new SpeechSynthesisUtterance(text);
-  u.lang='sv-SE'; u.rate=1.1; u.volume=1;
+  const voice=getPreferredVoice();
+  if(voice) u.voice=voice;
+  u.lang=voice?.lang||'sv-SE';
+  u.rate=0.88;
+  u.pitch=0.9;
+  u.volume=0.92;
   window.speechSynthesis.cancel();
-  setTimeout(()=>window.speechSynthesis.speak(u),50);
+  setTimeout(()=>window.speechSynthesis.speak(u),120);
 }
 
 function speakLap(lapMs, lapNum, isPB, previousLap) {
