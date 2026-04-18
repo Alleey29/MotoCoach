@@ -21,6 +21,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API Server** (`artifacts/api-server`) — shared Express API at `/api`.
 - **Canvas** (`artifacts/mockup-sandbox`) — design/mockup sandbox at `/__mockup`.
 - **HTML Website** (`artifacts/html-website`) — simple static HTML website at `/`; main editable file is `artifacts/html-website/index.html`.
+  - MotoCoach mobile web app: Swedish motocross GPS lap timer with depot-armed start, green start line, up to three split lines, voice lap comparisons, and configurable total-ride-time callouts.
 
 ## Key Commands
 

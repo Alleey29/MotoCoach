@@ -82,13 +82,17 @@
   .map-instructions { background:var(--surface); border-top:1px solid var(--border); padding:12px 16px; flex-shrink:0; }
   .map-instr-text { font-size:12px; color:var(--muted); margin-bottom:10px; line-height:1.5; }
   .map-instr-text strong { color:var(--text); }
-  .map-btns { display:flex; gap:8px; }
+  .map-btns { display:flex; gap:8px; flex-wrap:wrap; }
   .map-btn { flex:1; padding:12px 8px; border-radius:6px; border:none; font-family:var(--font-body); font-weight:700; font-size:11px; letter-spacing:1px; text-transform:uppercase; cursor:pointer; }
   .map-btn-primary { background:var(--accent); color:#000; }
+  .map-btn-start { background:var(--green); color:#000; }
+  .map-btn-split { background:var(--accent2); color:#000; }
   .map-btn-secondary { background:var(--surface2); color:var(--text); border:1px solid var(--border); }
   .map-btn-danger { background:transparent; color:var(--red); border:1px solid var(--red); }
   .draw-mode-badge { display:inline-flex; align-items:center; gap:6px; background:rgba(255,106,0,0.15); border:1px solid var(--accent); border-radius:4px; padding:4px 10px; margin-bottom:8px; font-family:var(--font-mono); font-size:10px; color:var(--accent); }
   .draw-dot { width:7px; height:7px; border-radius:50%; background:var(--accent); animation:gpsPulse 1s infinite; }
+  .split-list { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .split-chip { border:1px solid var(--border); background:var(--surface2); border-radius:999px; padding:5px 10px; font-family:var(--font-mono); font-size:10px; color:var(--text); }
   .settings-view { padding:16px; overflow-y:auto; }
   .settings-section { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:14px; }
   .settings-title { font-family:var(--font-display); font-size:16px; letter-spacing:2px; color:var(--accent); margin-bottom:14px; }
@@ -147,7 +151,7 @@
 
 <div class="tabs">
   <button class="tab active" onclick="switchTab('session')">SESSION</button>
-  <button class="tab" onclick="switchTab('map')">STARTLINJE</button>
+  <button class="tab" onclick="switchTab('map')">KARTA</button>
   <button class="tab" onclick="switchTab('stats')">STATISTIK</button>
   <button class="tab" onclick="switchTab('settings')">INSTÄLLN.</button>
 </div>
@@ -158,7 +162,6 @@
     <div class="big-time" id="bigTimer">00:00.0</div>
     <div class="delta-row">
       <div class="delta-val neutral" id="deltaVsBest">— vs bästa</div>
-      <div class="delta-val neutral" id="deltaVsTarget">— vs mål</div>
     </div>
   </div>
   <div class="stats-row">
@@ -172,7 +175,7 @@
   </div>
   <div class="line-status">
     <div class="line-dot unset" id="lineDot"></div>
-    <div class="line-text" id="lineText">Ingen startlinje – gå till <strong>STARTLINJE</strong></div>
+    <div class="line-text" id="lineText">Ingen startlinje – gå till <strong>KARTA</strong></div>
   </div>
   <div class="lap-scroll">
     <div class="lap-section-title">VARVTIDER</div>
@@ -186,11 +189,13 @@
     <div id="drawModeBadge" style="display:none">
       <div class="draw-mode-badge"><div class="draw-dot"></div> RITLÄGE – TAP PÅ KARTAN FÖR ATT SÄTTA LINJE</div>
     </div>
-    <div class="map-instr-text" id="mapInstrText">Tryck <strong>Markera linje</strong> och tap på kartan för att sätta <strong>två punkter</strong> som definierar din start/mållinje.</div>
+    <div class="map-instr-text" id="mapInstrText">Rita först en <strong>grön startlinje</strong>. Lägg sedan till upp till <strong>tre mellantider</strong> på kartan.</div>
+    <div class="split-list" id="splitList"></div>
     <div class="map-btns">
-      <button class="map-btn map-btn-primary" id="drawBtn" onclick="startDrawLine()">📍 MARKERA LINJE</button>
-      <button class="map-btn map-btn-secondary" onclick="centerOnMe()">📡 CENTRERA</button>
-      <button class="map-btn map-btn-danger" onclick="clearLine()">✕ RENSA</button>
+      <button class="map-btn map-btn-start" id="drawStartBtn" onclick="startDrawStartLine()">STARTLINJE</button>
+      <button class="map-btn map-btn-split" id="drawSplitBtn" onclick="startDrawSplitLine()">+ MELLANTID</button>
+      <button class="map-btn map-btn-secondary" onclick="centerOnMe()">CENTRERA</button>
+      <button class="map-btn map-btn-danger" onclick="clearAllLines()">✕ RENSA</button>
     </div>
   </div>
 </div>
@@ -218,8 +223,6 @@
     <div class="settings-title">🏁 SESSION</div>
     <div class="field-label">Bannamn</div>
     <input class="field-input" type="text" id="trackNameInput" placeholder="Ex: Huskvarna MX">
-    <div class="field-label">Måltid per varv (MM:SS.s)</div>
-    <input class="field-input" type="text" id="targetInput" value="01:45.0">
     <div class="field-label">Säg total körtid efter minuter</div>
     <input class="field-input" type="text" id="totalCalloutInput" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
   </div>
@@ -232,7 +235,6 @@
       <option value="previous">Föregående varv</option>
       <option value="best">Snabbaste varv</option>
     </select>
-    <div class="toggle-row"><div class="toggle-info"><div class="toggle-label">Delta vs mål</div><div class="toggle-sub">Jämför mot måltid</div></div><label class="toggle"><input type="checkbox" id="v-target"><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
     <div class="toggle-row"><div class="toggle-info"><div class="toggle-label">Nytt personbästa</div><div class="toggle-sub">Fira när du slår rekordet</div></div><label class="toggle"><input type="checkbox" id="v-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
   </div>
   <button class="btn btn-start" style="width:100%;margin-top:4px;" onclick="saveSettings()">SPARA & STÄNG</button>
@@ -240,11 +242,12 @@
 <script>
 const state = {
   session:false, waitingForFirstCrossing:false, lapTimes:[], bestLap:null, lapStart:null, sessionStart:null,
-  timerInterval:null, targetMs:105000, trackName:'', comparisonMode:'previous',
+  timerInterval:null, trackName:'', comparisonMode:'previous',
   totalCalloutMinutes:[10,15,20,25], nextTotalCalloutIndex:0,
   lastPos:null, gpsWatcher:null, gpsStarted:false,
-  linePoints:[], lineActive:false, drawMode:false,
-  lastCrossTime:0, lastCrossSide:null, crossCooldown:15000
+  startLine:{points:[], active:false, lastSide:null, lastCrossTime:0},
+  splitLines:[], currentSplitPoints:[], currentLapSplits:[], previousLapSplits:[],
+  drawMode:null, crossCooldown:15000, splitCrossCooldown:8000
 };
 
 function msToDisplay(ms) {
@@ -263,11 +266,6 @@ function msToSignedSeconds(ms) {
   const sign=ms>=0?'+':'';
   const seconds=(Math.trunc(ms/100)/10).toFixed(1);
   return `${sign}${seconds}`;
-}
-
-function parseTarget(str) {
-  const m=str.match(/(\d+):(\d+)\.(\d)/);
-  return m ? parseInt(m[1])*60000+parseInt(m[2])*1000+parseInt(m[3])*100 : 105000;
 }
 
 function parseTotalCalloutMinutes(str) {
@@ -421,7 +419,8 @@ function onGPSUpdate(pos) {
   else if(acc<=20) setGPSStatus('weak',`GPS ±${acc}m`);
   else setGPSStatus('bad',`GPS ±${acc}m svag`);
   if(window._myMarker) window._myMarker.setLatLng([pos.coords.latitude,pos.coords.longitude]);
-  if(state.session&&state.lineActive) checkLineCrossing(pos.coords.latitude,pos.coords.longitude);
+  if(state.session&&state.startLine.active) checkStartLineCrossing(pos.coords.latitude,pos.coords.longitude);
+  if(state.session&&state.lapStart&&state.splitLines.length) checkSplitCrossings(pos.coords.latitude,pos.coords.longitude);
 }
 
 function onGPSError(err) {
@@ -434,17 +433,36 @@ function setGPSStatus(s,text) {
   document.getElementById('gpsLabel').textContent=text;
 }
 
-function checkLineCrossing(lat,lng) {
-  if(state.linePoints.length<2) return;
+function checkStartLineCrossing(lat,lng) {
+  if(state.startLine.points.length<2) return;
   const now=Date.now();
-  if(now-state.lastCrossTime<state.crossCooldown) return;
-  const p1=state.linePoints[0], p2=state.linePoints[1];
+  if(now-state.startLine.lastCrossTime<state.crossCooldown) return;
+  const p1=state.startLine.points[0], p2=state.startLine.points[1];
   const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
-  if(state.lastCrossSide!==null&&side!==0&&side!==state.lastCrossSide) {
-    state.lastCrossTime=now;
+  if(state.startLine.lastSide!==null&&side!==0&&side!==state.startLine.lastSide) {
+    state.startLine.lastCrossTime=now;
     triggerLapCrossing();
   }
-  if(side!==0) state.lastCrossSide=side;
+  if(side!==0) state.startLine.lastSide=side;
+}
+
+function checkSplitCrossings(lat,lng) {
+  const now=Date.now();
+  state.splitLines.forEach((line,index)=>{
+    if(now-line.lastCrossTime<state.splitCrossCooldown) return;
+    if(state.currentLapSplits[index]!==undefined) return;
+    const p1=line.points[0], p2=line.points[1];
+    const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
+    if(line.lastSide!==null&&side!==0&&side!==line.lastSide) {
+      line.lastCrossTime=now;
+      const splitMs=now-state.lapStart;
+      state.currentLapSplits[index]=splitMs;
+      const prev=state.previousLapSplits[index];
+      if(prev!==undefined) speak(`Mellantid ${index+1}. ${diffSpeech(splitMs-prev)}`);
+      showToast(`Mellantid ${index+1}: ${msToDisplay(splitMs)}`);
+    }
+    if(side!==0) line.lastSide=side;
+  });
 }
 
 function sideOfLine(x1,y1,x2,y2,px,py) {
@@ -473,7 +491,9 @@ function toggleSession() {
 
 function startSession() {
   state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
-  state.lastCrossSide=null; state.lastCrossTime=0;
+  state.currentLapSplits=[]; state.previousLapSplits=[];
+  state.startLine.lastSide=null; state.startLine.lastCrossTime=0;
+  state.splitLines.forEach(line=>{ line.lastSide=null; line.lastCrossTime=0; });
   const btn=document.getElementById('mainBtn');
   btn.textContent='STOPP SESSION'; btn.className='btn btn-stop';
   document.getElementById('manualBtn').disabled=false;
@@ -489,7 +509,9 @@ function startActiveTiming(now=Date.now()) {
   state.waitingForFirstCrossing=false;
   state.lapStart=now;
   state.sessionStart=now;
-  state.lastCrossTime=now;
+  state.startLine.lastCrossTime=now;
+  state.currentLapSplits=[];
+  state.splitLines.forEach(line=>{ line.lastSide=null; line.lastCrossTime=0; });
   speak('Tidtagning startad.');
   showToast('✓ Tidtagning startad');
 }
@@ -512,7 +534,6 @@ function updateTimer() {
     if(state.session&&state.waitingForFirstCrossing) {
       document.getElementById('bigTimer').textContent='00:00.0';
       document.getElementById('deltaVsBest').textContent='väntar på passering';
-      document.getElementById('deltaVsTarget').textContent='första passering startar';
     }
     return;
   }
@@ -526,13 +547,10 @@ function updateTimer() {
     el.textContent=`${msToSignedSeconds(d)}s vs bästa`;
     el.className='delta-val '+(d<0?'faster':'slower');
   }
-  const dt=elapsed-state.targetMs;
-  const dtEl=document.getElementById('deltaVsTarget');
-  dtEl.textContent=`${msToSignedSeconds(dt)}s vs mål`;
-  dtEl.className='delta-val '+(dt<0?'faster':'slower');
 }
 
 function recordLap(lapMs) {
+  const completedSplits=state.currentLapSplits.slice();
   const lapNum=state.lapTimes.length+1;
   const previousLap=state.lapTimes.length>0?state.lapTimes[state.lapTimes.length-1]:null;
   const previousBest=state.bestLap;
@@ -547,6 +565,9 @@ function recordLap(lapMs) {
   const avg=state.lapTimes.reduce((a,b)=>a+b,0)/state.lapTimes.length;
   document.getElementById('sc-avg').textContent=msToDisplay(avg);
   speakLap(lapMs,lapNum,previousLap,previousBest);
+  state.previousLapSplits=completedSplits;
+  state.currentLapSplits=[];
+  state.splitLines.forEach(line=>{ line.lastSide=null; line.lastCrossTime=0; });
   renderLapList();
   if(isPB&&lapNum>1) showToast('🏆 NYTT PERSONBÄSTA!');
   else showToast(`Varv ${lapNum}: ${msToDisplay(lapMs)}`);
@@ -590,7 +611,8 @@ function renderLapList() {
   }).join('');
 }
 
-let map, lineLayer=null, tempMarkers=[];
+const splitColors=['#ffaa00','#00b0ff','#ff1744'];
+let map, tempMarkers=[], startLayers=[], splitLayers=[];
 function initMap() {
   mapInitialized=true;
   const center=state.lastPos?[state.lastPos.coords.latitude,state.lastPos.coords.longitude]:[57.707,11.966];
@@ -598,69 +620,136 @@ function initMap() {
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:21,maxNativeZoom:19}).addTo(map);
   const myIcon=L.divIcon({html:`<div style="width:14px;height:14px;background:#00b0ff;border-radius:50%;border:3px solid white;box-shadow:0 0 10px rgba(0,176,255,0.8)"></div>`,iconSize:[14,14],iconAnchor:[7,7],className:''});
   if(state.lastPos) window._myMarker=L.marker([state.lastPos.coords.latitude,state.lastPos.coords.longitude],{icon:myIcon,zIndexOffset:1000}).addTo(map);
-  if(state.linePoints.length===2) drawLineOnMap();
+  if(state.startLine.points.length===2) drawStartLineOnMap();
+  state.splitLines.forEach((line,index)=>drawSplitLineOnMap(line,index));
   map.on('click',onMapClick);
+  updateLineStatus();
 }
 
 function onMapClick(e) {
   if(!state.drawMode) return;
   const pt={lat:e.latlng.lat,lng:e.latlng.lng};
-  const icon=L.divIcon({html:`<div style="width:12px;height:12px;background:#ff6a00;border-radius:50%;border:2px solid white;"></div>`,iconSize:[12,12],iconAnchor:[6,6],className:''});
+  const color=state.drawMode==='start'?'#00e676':splitColors[state.splitLines.length];
+  const icon=L.divIcon({html:`<div style="width:12px;height:12px;background:${color};border-radius:50%;border:2px solid white;"></div>`,iconSize:[12,12],iconAnchor:[6,6],className:''});
   tempMarkers.push(L.marker([pt.lat,pt.lng],{icon}).addTo(map));
-  state.linePoints.push(pt);
-  if(state.linePoints.length===2) {
-    state.drawMode=false; drawLineOnMap(); activateLine();
-    document.getElementById('drawModeBadge').style.display='none';
-    document.getElementById('drawBtn').textContent='📍 MARKERA LINJE';
-    showToast('✓ Startlinje satt!');
-    speak('Startlinje markerad. Klar att köra!');
+  const points=state.drawMode==='start'?state.startLine.points:state.currentSplitPoints;
+  points.push(pt);
+  if(points.length===2) {
+    if(state.drawMode==='start') {
+      state.startLine.active=true;
+      state.startLine.lastSide=null;
+      drawStartLineOnMap();
+      showToast('✓ Grön startlinje satt');
+      speak('Startlinje markerad. Klar att köra!');
+    } else {
+      addSplitLine(points);
+      showToast(`✓ Mellantid ${state.splitLines.length} satt`);
+    }
+    finishDrawMode();
   } else {
     document.getElementById('mapInstrText').innerHTML='Punkt 1 satt. Tap nu för <strong>punkt 2</strong> – andra sidan av linjen.';
   }
 }
 
-function drawLineOnMap() {
-  if(lineLayer) map.removeLayer(lineLayer);
+function drawStartLineOnMap() {
+  startLayers.forEach(layer=>map.removeLayer(layer)); startLayers=[];
   tempMarkers.forEach(m=>map.removeLayer(m)); tempMarkers=[];
-  const p1=state.linePoints[0], p2=state.linePoints[1];
-  lineLayer=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{color:'#ff6a00',weight:6,opacity:0.9,dashArray:'12,4'}).addTo(map);
-  const endIcon=L.divIcon({html:`<div style="width:14px;height:14px;background:#ff6a00;border-radius:50%;border:3px solid white;"></div>`,iconSize:[14,14],iconAnchor:[7,7],className:''});
-  L.marker([p1.lat,p1.lng],{icon:endIcon}).addTo(map);
-  L.marker([p2.lat,p2.lng],{icon:endIcon}).addTo(map);
+  const p1=state.startLine.points[0], p2=state.startLine.points[1];
+  const line=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{color:'#00e676',weight:6,opacity:0.95,dashArray:'12,4'}).addTo(map);
+  const endIcon=L.divIcon({html:`<div style="width:14px;height:14px;background:#00e676;border-radius:50%;border:3px solid white;"></div>`,iconSize:[14,14],iconAnchor:[7,7],className:''});
+  startLayers=[line,L.marker([p1.lat,p1.lng],{icon:endIcon}).addTo(map),L.marker([p2.lat,p2.lng],{icon:endIcon}).addTo(map)];
   map.fitBounds([[p1.lat,p1.lng],[p2.lat,p2.lng]],{padding:[60,60]});
+  updateLineStatus();
 }
 
-function activateLine() {
-  state.lineActive=true; state.lastCrossSide=null;
-  const p1=state.linePoints[0];
-  document.getElementById('lineDot').className='line-dot set';
-  document.getElementById('lineText').innerHTML=`Startlinje aktiv – <strong>${p1.lat.toFixed(5)}, ${p1.lng.toFixed(5)}</strong>`;
+function addSplitLine(points) {
+  const index=state.splitLines.length;
+  const line={points:points.slice(), color:splitColors[index], lastSide:null, lastCrossTime:0};
+  state.splitLines.push(line);
+  state.currentSplitPoints=[];
+  drawSplitLineOnMap(line,index);
+  updateLineStatus();
 }
 
-function startDrawLine() {
-  if(state.drawMode) {
-    state.drawMode=false;
-    document.getElementById('drawModeBadge').style.display='none';
-    document.getElementById('drawBtn').textContent='📍 MARKERA LINJE';
-    return;
-  }
-  clearLine(); state.drawMode=true;
+function drawSplitLineOnMap(line,index) {
+  const p1=line.points[0], p2=line.points[1], color=line.color||splitColors[index];
+  const layer=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{color,weight:5,opacity:0.95}).addTo(map);
+  const endIcon=L.divIcon({html:`<div style="width:12px;height:12px;background:${color};border-radius:50%;border:2px solid white;"></div>`,iconSize:[12,12],iconAnchor:[6,6],className:''});
+  const labelIcon=L.divIcon({html:`<div style="background:${color};color:#000;border-radius:999px;padding:2px 7px;font:bold 11px Barlow,sans-serif;border:2px solid white;">M${index+1}</div>`,iconSize:[28,18],iconAnchor:[14,9],className:''});
+  splitLayers.push(layer,L.marker([p1.lat,p1.lng],{icon:endIcon}).addTo(map),L.marker([p2.lat,p2.lng],{icon:endIcon}).addTo(map),L.marker([(p1.lat+p2.lat)/2,(p1.lng+p2.lng)/2],{icon:labelIcon}).addTo(map));
+  updateSplitList();
+}
+
+function startDrawStartLine() {
+  if(state.drawMode==='start') { finishDrawMode(); return; }
+  state.startLine.points=[];
+  state.startLine.active=false;
+  state.startLine.lastSide=null;
+  startLayers.forEach(layer=>map.removeLayer(layer)); startLayers=[];
+  beginDrawMode('start','Tap på kartan för <strong>punkt 1</strong> – ena sidan av den gröna startlinjen.');
+}
+
+function startDrawSplitLine() {
+  if(state.splitLines.length>=3) { showToast('Max tre mellantider'); return; }
+  if(state.drawMode==='split') { finishDrawMode(); return; }
+  state.currentSplitPoints=[];
+  beginDrawMode('split',`Tap på kartan för <strong>punkt 1</strong> – mellantid ${state.splitLines.length+1}.`);
+}
+
+function beginDrawMode(mode,text) {
+  finishDrawMode(false);
+  state.drawMode=mode;
   document.getElementById('drawModeBadge').style.display='block';
-  document.getElementById('drawBtn').textContent='✕ AVBRYT';
-  document.getElementById('mapInstrText').innerHTML='Tap på kartan för <strong>punkt 1</strong> – ena sidan av startlinjen.';
+  document.getElementById('drawStartBtn').textContent=mode==='start'?'AVBRYT':'STARTLINJE';
+  document.getElementById('drawSplitBtn').textContent=mode==='split'?'AVBRYT':'+ MELLANTID';
+  document.getElementById('mapInstrText').innerHTML=text;
   if(map) map.getContainer().style.cursor='crosshair';
 }
 
-function clearLine() {
-  state.linePoints=[]; state.lineActive=false; state.drawMode=false; state.lastCrossSide=null;
-  if(lineLayer){map.removeLayer(lineLayer);lineLayer=null;}
+function finishDrawMode(resetText=true) {
+  state.drawMode=null;
+  state.currentSplitPoints=[];
   tempMarkers.forEach(m=>map.removeLayer(m)); tempMarkers=[];
   if(map) map.getContainer().style.cursor='';
   document.getElementById('drawModeBadge').style.display='none';
-  document.getElementById('drawBtn').textContent='📍 MARKERA LINJE';
-  document.getElementById('mapInstrText').innerHTML='Tryck <strong>Markera linje</strong> och tap på kartan för att sätta <strong>två punkter</strong>.';
-  document.getElementById('lineDot').className='line-dot unset';
-  document.getElementById('lineText').innerHTML='Ingen startlinje – gå till <strong>STARTLINJE</strong>';
+  document.getElementById('drawStartBtn').textContent='STARTLINJE';
+  document.getElementById('drawSplitBtn').textContent='+ MELLANTID';
+  if(resetText) document.getElementById('mapInstrText').innerHTML='Rita först en <strong>grön startlinje</strong>. Lägg sedan till upp till <strong>tre mellantider</strong> på kartan.';
+}
+
+function clearAllLines() {
+  state.startLine={points:[], active:false, lastSide:null, lastCrossTime:0};
+  state.splitLines=[]; state.currentSplitPoints=[]; state.currentLapSplits=[]; state.previousLapSplits=[];
+  startLayers.forEach(layer=>map.removeLayer(layer)); startLayers=[];
+  splitLayers.forEach(layer=>map.removeLayer(layer)); splitLayers=[];
+  finishDrawMode();
+  updateLineStatus();
+  updateSplitList();
+  showToast('Linjer rensade');
+}
+
+function updateLineStatus() {
+  const dot=document.getElementById('lineDot');
+  const text=document.getElementById('lineText');
+  if(!dot||!text) return;
+  if(state.startLine.active) {
+    dot.className='line-dot set';
+    text.innerHTML=`Startlinje aktiv – <strong>${state.splitLines.length} mellantider</strong>`;
+  } else {
+    dot.className='line-dot unset';
+    text.innerHTML='Ingen startlinje – gå till <strong>KARTA</strong>';
+  }
+  updateSplitList();
+}
+
+function updateSplitList() {
+  const list=document.getElementById('splitList');
+  if(!list) return;
+  if(state.splitLines.length===0) {
+    list.innerHTML='<span class="split-chip">Inga mellantider</span>';
+    return;
+  }
+  list.innerHTML=state.splitLines.map((line,index)=>`<span class="split-chip" style="border-color:${line.color};color:${line.color}">Mellantid ${index+1}</span>`).join('');
 }
 
 function centerOnMe() {
@@ -669,7 +758,6 @@ function centerOnMe() {
 }
 
 function saveSettings() {
-  state.targetMs=parseTarget(document.getElementById('targetInput').value);
   state.trackName=document.getElementById('trackNameInput').value;
   state.comparisonMode=document.getElementById('comparisonModeInput').value;
   state.totalCalloutMinutes=parseTotalCalloutMinutes(document.getElementById('totalCalloutInput').value);
@@ -724,3 +812,4 @@ document.addEventListener('touchstart', function unlock() {
 },{once:true});
 </script>
 </body>
+</html>
