@@ -465,10 +465,8 @@
       <div class="toggle-row"><div><div class="toggle-label">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="cv-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
       <div class="field-label">Jämför mot</div>
       <select class="field-input" id="cv-comparisonMode"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option></select>
-      <div class="toggle-row"><div><div class="toggle-label">Nytt personbästa</div><div class="toggle-sub">Fira när föraren slår rekordet</div></div><label class="toggle"><input type="checkbox" id="cv-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
       <div class="field-label">Säg total körtid efter minuter</div>
       <input class="field-input" type="text" id="cv-totalCallout" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
-      <div class="toggle-row"><div><div class="toggle-label">Säg förarens namn först</div><div class="toggle-sub">"Jett L, varv 3, ..."</div></div><label class="toggle"><input type="checkbox" id="cv-name" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
     </div>
   </details>
 
@@ -1522,15 +1520,13 @@ function saveSessionVoice() {
 function loadCoachVoice() {
   let v={}; try { v=JSON.parse(localStorage.getItem('mc_voice_coach')||'{}'); } catch(e){}
   const set=(id,prop,def)=>{ const el=document.getElementById(id); if(!el) return; if(el.type==='checkbox') el.checked=v[prop]!==undefined?!!v[prop]:def; else el.value=v[prop]!==undefined?v[prop]:def; };
-  set('cv-laptime','laptime',true); set('cv-delta','delta',true); set('cv-pb','pb',true); set('cv-name','name',true);
+  set('cv-laptime','laptime',true); set('cv-delta','delta',true);
   set('cv-comparisonMode','cmp','previous'); set('cv-totalCallout','total','10,15,20,25');
 }
 function saveCoachVoice() {
   const v={
     laptime:document.getElementById('cv-laptime')?.checked,
     delta:document.getElementById('cv-delta')?.checked,
-    pb:document.getElementById('cv-pb')?.checked,
-    name:document.getElementById('cv-name')?.checked,
     cmp:document.getElementById('cv-comparisonMode')?.value,
     total:document.getElementById('cv-totalCallout')?.value
   };
@@ -1539,7 +1535,7 @@ function saveCoachVoice() {
 document.addEventListener('change', e=>{
   if(!e.target||!e.target.id) return;
   if(['v-laptime','v-delta','v-pb','comparisonModeInput','totalCalloutInput'].includes(e.target.id)) saveSessionVoice();
-  if(['cv-laptime','cv-delta','cv-pb','cv-name','cv-comparisonMode','cv-totalCallout'].includes(e.target.id)) saveCoachVoice();
+  if(['cv-laptime','cv-delta','cv-comparisonMode','cv-totalCallout'].includes(e.target.id)) saveCoachVoice();
 });
 setTimeout(()=>{ loadSessionVoice(); loadCoachVoice(); },10);
 function getTotalCalloutPhrase(now) {
@@ -1915,8 +1911,6 @@ function getCoachVoiceCfg() {
   return {
     laptime:document.getElementById('cv-laptime')?.checked!==false,
     delta:document.getElementById('cv-delta')?.checked!==false,
-    pb:document.getElementById('cv-pb')?.checked!==false,
-    name:document.getElementById('cv-name')?.checked!==false,
     cmp:document.getElementById('cv-comparisonMode')?.value||'previous',
     total:parseTotalCalloutMinutes(document.getElementById('cv-totalCallout')?.value||'')
   };
@@ -1951,10 +1945,9 @@ function riderManualLap(id) {
   r.lapTimes.push(lapMs);
   r.lapStart=now;
 
-  // Bygg röst-meddelandet
+  // Bygg röst-meddelandet (inga namn i tränarläget – varje förare hör bara sin egen info)
   const {m,s}=msToSpeechParts(lapMs);
-  const prefix=cfg.name?(r.name+', '):'';
-  const lapPart = prefix+(m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`);
+  const lapPart = m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`;
   let deltaPart=null;
   if(cfg.delta && lapNum>1) {
     if(cfg.cmp==='best' && prevBest!==null) deltaPart=diffSpeech(lapMs-prevBest);
@@ -1974,53 +1967,39 @@ function riderManualLap(id) {
       r.lastAnnouncedRound=nextRound;
     }
     if(nextRound!==null) {
-      if(nextRound===0) { roundMsg='MÅLGÅNG!'; r.finished=true; isFinishLap=true; }
+      if(nextRound===0) { r.finished=true; isFinishLap=true; }
       else roundMsg=`${nextRound} varv kvar.`;
     }
   }
 
   const parts=[];
   if(isFinishLap) {
-    // Vid målgång: MÅLGÅNG först, sedan sista varvtid, +/-, total körtid
-    parts.push(prefix+'MÅLGÅNG!');
-    if(cfg.laptime) parts.push(lapPart);
-    if(deltaPart) parts.push(deltaPart);
-    if(r.sessionStart) {
-      const totalMin=(Date.now()-r.sessionStart)/60000;
-      const tm=Math.floor(totalMin);
-      const ts=Math.round((totalMin-tm)*60);
-      const totalStr = tm>0 ? `${tm} minuter ${ts} sekunder` : `${ts} sekunder`;
-      parts.push(`Total körtid ${totalStr}.`);
-    }
+    // Målgång: ingen info i öronsnäckan – tränaren ser bara siffrorna på telefonen
   } else {
-    // Normal ordning: varvtid → +/− → varv kvar
+    // Normal ordning: varvtid → +/− → (varv kvar | total-callout)
     if(cfg.laptime) parts.push(lapPart);
     if(deltaPart) parts.push(deltaPart);
-    if(roundMsg) parts.push(roundMsg);
-    // PB & total-callout endast i normal-fas (inte under extra-varv)
-    if(!coachState.timeUp) {
-      if(cfg.pb && isPB && lapNum>1) parts.push('Nytt personbästa!');
-      if(r.sessionStart && cfg.total.length) {
-        const elapsedMin=(Date.now()-r.sessionStart)/60000;
-        let advanced=false;
-        while(r.nextTotalCalloutIndex<cfg.total.length && elapsedMin>=cfg.total[r.nextTotalCalloutIndex]) {
-          r.nextTotalCalloutIndex++; advanced=true;
-        }
-        if(advanced) parts.push(`Totaltid ${Math.round(elapsedMin)} minuter.`);
+    if(roundMsg) {
+      parts.push(roundMsg);
+    } else if(!coachState.timeUp && r.sessionStart && cfg.total.length) {
+      const elapsedMin=(Date.now()-r.sessionStart)/60000;
+      let advanced=false;
+      while(r.nextTotalCalloutIndex<cfg.total.length && elapsedMin>=cfg.total[r.nextTotalCalloutIndex]) {
+        r.nextTotalCalloutIndex++; advanced=true;
       }
+      if(advanced) parts.push(`Totaltid ${Math.round(elapsedMin)} minuter.`);
     }
   }
 
   if(parts.length) speakSequence(parts,700);
   renderCoachView();
 
-  // Frys (men spara INTE) när alla aktiva är i mål
+  // Frys (men spara INTE) när alla aktiva är i mål – ingen röst går ut, bara vyn fryser
   if(coachState.timeUp) {
     const active=coachState.riders.filter(x=>!x.waiting);
     if(active.length && active.every(x=>x.finished)) {
       coachState.frozen=true;
       coachState.freezeTime=Date.now();
-      setTimeout(()=>speak('Passet är klart. Tryck Avsluta för att spara.'), 1800);
       renderCoachView();
     }
   }
