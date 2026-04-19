@@ -347,6 +347,8 @@
       <button class="map-btn map-btn-split" id="drawSplitBtn" onclick="startDrawSplitLine()" disabled>+ Mellantid</button>
       <button class="map-btn map-btn-secondary" onclick="centerOnMe()">📡 Centrera</button>
       <button class="map-btn map-btn-danger" onclick="clearAllLines()">✕ Rensa allt</button>
+      <button class="map-btn map-btn-secondary" onclick="saveCurrentTrackPreset()">💾 Spara bana</button>
+      <button class="map-btn map-btn-secondary" onclick="loadTrackPresetPrompt()">📂 Ladda bana</button>
     </div>
   </div>
 </div>
@@ -446,6 +448,7 @@ const state = {
   session:false, waitingForFirstCrossing:false, lapTimes:[], bestLap:null, lapStart:null, sessionStart:null,
   timerInterval:null, trackName:'', comparisonMode:'previous',
   totalCalloutMinutes:[10,15,20,25], nextTotalCalloutIndex:0,
+  recordedPath:[],
   lastPos:null, gpsWatcher:null, gpsStarted:false, gpsSampleCount:0, lastGPSTime:null, wakeLock:null,
   gpsCalibrated:false, gpsCalibPrecision:null,
   startLine:{points:[], active:false, lastSide:null, lastCrossTime:0},
@@ -596,6 +599,7 @@ function onGPSUpdate(pos) {
   console.log('[GPS]', pos.coords.latitude.toFixed(6), pos.coords.longitude.toFixed(6), '±'+acc+'m', 'session='+state.session, 'startActive='+state.startLine.active);
   if(state.session&&state.startLine.active) checkStartLineCrossing(pos.coords.latitude,pos.coords.longitude);
   if(state.session&&state.lapStart&&state.splitLines.length) checkSplitCrossings(pos.coords.latitude,pos.coords.longitude);
+  if(state.session) recordPathPoint(pos);
   if(state.session) renderDebugPanel();
 }
 function onGPSError(err) { state.gpsStarted=false; setGPSStatus('bad', err.code===1?'Tillåt GPS ↑':'Tryck igen'); }
@@ -654,26 +658,20 @@ function checkStartLineCrossing(lat,lng) {
   if(state.startLine.points.length<2) return;
   const now=Date.now();
   const p1=state.startLine.points[0], p2=state.startLine.points[1];
-  // Use INFINITE line distance — passing past the endpoints still counts as a crossing
-  const dist=distToInfiniteLine(lat,lng,p1,p2);
+  const distSeg=distToSegment(lat,lng,p1,p2);
   const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
   const corridor=adaptiveCorridor(8);
   const cooldownLeft=Math.max(0, state.crossCooldown - (now - state.startLine.lastCrossTime));
-  console.log('[checkStart] dist='+dist.toFixed(1)+'m corr='+corridor.toFixed(1)+' side='+side+' lastSide='+state.startLine.lastSide+' cd='+cooldownLeft);
-  if(cooldownLeft>0) { if(side!==0) { state.startLine.lastSide=side; state.startLine.lastDist=dist; } return; }
-  // Reset side tracking only if very far from line
-  if(dist>100) { state.startLine.lastSide=null; state.startLine.lastDist=null; return; }
+  if(cooldownLeft>0) { if(side!==0) { state.startLine.lastSide=side; state.startLine.lastDist=distSeg; } return; }
+  if(distSeg>100) { state.startLine.lastSide=null; state.startLine.lastDist=null; return; }
   if(state.startLine.lastSide!==null && side!==0 && side!==state.startLine.lastSide) {
-    const minDist=Math.min(dist, state.startLine.lastDist!=null?state.startLine.lastDist:Infinity);
+    const minDist=Math.min(distSeg, state.startLine.lastDist!=null?state.startLine.lastDist:Infinity);
     if(minDist<=corridor) {
       state.startLine.lastCrossTime=now;
-      console.log('[checkStart] ✓ TRIGGERED at dist='+dist.toFixed(1)+'m');
       triggerLapCrossing();
-    } else {
-      console.log('[checkStart] side flipped but minDist='+minDist.toFixed(1)+' > corridor='+corridor.toFixed(1));
     }
   }
-  if(side!==0) { state.startLine.lastSide=side; state.startLine.lastDist=dist; }
+  if(side!==0) { state.startLine.lastSide=side; state.startLine.lastDist=distSeg; }
 }
 function checkSplitCrossings(lat,lng) {
   const now=Date.now();
@@ -681,12 +679,12 @@ function checkSplitCrossings(lat,lng) {
     if(now-line.lastCrossTime<state.splitCrossCooldown) return;
     if(state.currentLapSplits[index]!==undefined) return;
     const p1=line.points[0], p2=line.points[1];
-    const dist=distToInfiniteLine(lat,lng,p1,p2);
+    const distSeg=distToSegment(lat,lng,p1,p2);
     const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
     const corridor=adaptiveCorridor(8);
-    if(dist>100) { line.lastSide=null; line.lastDist=null; return; }
+    if(distSeg>100) { line.lastSide=null; line.lastDist=null; return; }
     if(line.lastSide!==null && side!==0 && side!==line.lastSide) {
-      const minDist=Math.min(dist, line.lastDist!=null?line.lastDist:Infinity);
+      const minDist=Math.min(distSeg, line.lastDist!=null?line.lastDist:Infinity);
       if(minDist<=corridor) {
         line.lastCrossTime=now;
         const splitMs=now-state.lapStart;
@@ -697,8 +695,102 @@ function checkSplitCrossings(lat,lng) {
         showToast(`M${index+1}: ${msToDisplay(splitMs)}`);
       }
     }
-    if(side!==0) { line.lastSide=side; line.lastDist=dist; }
+    if(side!==0) { line.lastSide=side; line.lastDist=distSeg; }
   });
+}
+function recordPathPoint(pos) {
+  const lat=pos.coords.latitude, lng=pos.coords.longitude;
+  const last=state.recordedPath[state.recordedPath.length-1];
+  if(last) {
+    const d=getDistanceMeters(last.lat,last.lng,lat,lng);
+    if(d<2) return;
+  }
+  state.recordedPath.push({lat,lng,t:Date.now()});
+}
+function renderTrackSnapshot(path, startLine, splitLines) {
+  const linePts=[];
+  if(startLine&&startLine.points) startLine.points.forEach(p=>linePts.push(p));
+  splitLines.forEach(l=>l.points.forEach(p=>linePts.push(p)));
+  const all=[...path, ...linePts];
+  if(all.length<2) return null;
+  const W=480, H=320, PAD=14;
+  let minLat=Infinity,maxLat=-Infinity,minLng=Infinity,maxLng=-Infinity;
+  all.forEach(p=>{ if(p&&p.lat!=null){ minLat=Math.min(minLat,p.lat); maxLat=Math.max(maxLat,p.lat); minLng=Math.min(minLng,p.lng); maxLng=Math.max(maxLng,p.lng); }});
+  const lat0=(minLat+maxLat)/2;
+  const mLat=111320, mLng=111320*Math.cos(lat0*Math.PI/180);
+  const projW=Math.max((maxLng-minLng)*mLng,1), projH=Math.max((maxLat-minLat)*mLat,1);
+  const scale=Math.min((W-2*PAD)/projW,(H-2*PAD)/projH);
+  const offX=(W - projW*scale)/2, offY=(H - projH*scale)/2;
+  const proj=p=>({x:offX+(p.lng-minLng)*mLng*scale, y:H-offY-(p.lat-minLat)*mLat*scale});
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#fafafa'; ctx.fillRect(0,0,W,H);
+  if(path.length>1) {
+    ctx.strokeStyle='#111'; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.lineCap='round';
+    ctx.beginPath();
+    path.forEach((p,i)=>{ const q=proj(p); i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y); });
+    ctx.stroke();
+  }
+  if(startLine&&startLine.points&&startLine.points.length===2) {
+    const a=proj(startLine.points[0]), b=proj(startLine.points[1]);
+    ctx.strokeStyle='#dc2626'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    ctx.fillStyle='#dc2626'; [a,b].forEach(p=>{ ctx.beginPath(); ctx.arc(p.x,p.y,4,0,Math.PI*2); ctx.fill(); });
+    ctx.fillStyle='#dc2626'; ctx.font='bold 12px sans-serif'; ctx.fillText('START',a.x+6,a.y-6);
+  }
+  const cols=['#0ea5e9','#15803d','#f59e0b'];
+  splitLines.forEach((l,i)=>{
+    if(!l.points||l.points.length!==2) return;
+    const a=proj(l.points[0]), b=proj(l.points[1]);
+    ctx.strokeStyle=cols[i%3]; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    ctx.fillStyle=cols[i%3]; [a,b].forEach(p=>{ ctx.beginPath(); ctx.arc(p.x,p.y,3,0,Math.PI*2); ctx.fill(); });
+    ctx.fillStyle=cols[i%3]; ctx.font='bold 11px sans-serif'; ctx.fillText('M'+(i+1),a.x+5,a.y-5);
+  });
+  try { return c.toDataURL('image/jpeg',0.7); } catch(e) { return null; }
+}
+function loadTracks() { try { return JSON.parse(localStorage.getItem('mc_tracks')||'[]'); } catch(e){ return []; } }
+function saveTracks(arr) { try { localStorage.setItem('mc_tracks', JSON.stringify(arr)); } catch(e){} }
+function saveCurrentTrackPreset() {
+  if(!state.startLine.points || state.startLine.points.length<2) { showToast('Rita en startlinje först'); return; }
+  const trackVal=(document.getElementById('trackNameTop')?.value||state.trackName||'').trim();
+  const def=trackVal||'Min bana';
+  const name=prompt('Namn på banan att spara:', def);
+  if(!name||!name.trim()) return;
+  const tracks=loadTracks();
+  const ex=tracks.findIndex(t=>t.name.toLowerCase()===name.trim().toLowerCase());
+  const rec={
+    id:'t'+Date.now(), name:name.trim(),
+    startLine:{points:state.startLine.points.map(p=>({lat:p.lat,lng:p.lng}))},
+    splitLines:state.splitLines.map(l=>({points:l.points.map(p=>({lat:p.lat,lng:p.lng}))})),
+    savedAt:Date.now()
+  };
+  if(ex>=0) { if(!confirm('Bana "'+name+'" finns redan. Skriva över?')) return; tracks[ex]=rec; }
+  else tracks.push(rec);
+  saveTracks(tracks);
+  showToast('✓ Bana sparad: '+name);
+}
+function loadTrackPresetPrompt() {
+  const tracks=loadTracks();
+  if(!tracks.length) { showToast('Inga sparade banor ännu'); return; }
+  const list=tracks.map((t,i)=>`${i+1}. ${t.name}`).join('\n');
+  const pick=prompt('Välj bana (skriv nummer):\n'+list);
+  if(!pick) return;
+  const idx=parseInt(pick,10)-1;
+  if(!Number.isFinite(idx)||idx<0||idx>=tracks.length) { showToast('Ogiltigt val'); return; }
+  applyTrackPreset(tracks[idx]);
+}
+function applyTrackPreset(t) {
+  clearAllLines();
+  state.startLine={points:t.startLine.points.map(p=>({lat:p.lat,lng:p.lng})), active:true, lastSide:null, lastCrossTime:0};
+  state.splitLines=(t.splitLines||[]).map(l=>({points:l.points.map(p=>({lat:p.lat,lng:p.lng})), active:true, lastSide:null, lastCrossTime:0, lastDist:null}));
+  state.gpsCalibrated=true;
+  drawStartLineOnMap();
+  state.splitLines.forEach((l,i)=>drawSplitLineOnMap(l,i));
+  if(map && state.startLine.points.length===2) {
+    const p=state.startLine.points[0]; map.setView([p.lat,p.lng],17);
+  }
+  updateLineStatus(); updateCoordList(); updateDrawButtonsEnabled(); updateCalibButton();
+  const trackEl=document.getElementById('trackNameTop'); if(trackEl&&!trackEl.value) trackEl.value=t.name;
+  showToast('✓ Bana laddad: '+t.name);
 }
 function isWithinCorridor(lat,lng,line,maxMeters) {
   return distToSegment(lat,lng,line[0],line[1])<=maxMeters;
@@ -728,6 +820,7 @@ function startSession() {
     return;
   }
   state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
+  state.recordedPath=[];
   state.currentLapSplits=[]; state.previousLapSplits=[];
   state.startLine.lastSide=null; state.startLine.lastCrossTime=0;
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
@@ -817,7 +910,8 @@ function saveSessionToHistory(meta) {
   const best=laps.length?Math.min(...laps):null;
   const avg=laps.length?Math.round(laps.reduce((a,b)=>a+b,0)/laps.length):null;
   const totalMs=laps.reduce((a,b)=>a+b,0);
-  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, best, avg, totalMs });
+  const snapshot=renderTrackSnapshot(state.recordedPath, state.startLine, state.splitLines);
+  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, best, avg, totalMs, snapshot });
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
 }
 function loadHistory() { try { return JSON.parse(localStorage.getItem('mc_sessions')||'[]'); } catch(e){ return []; } }
@@ -844,6 +938,7 @@ function renderHistory() {
         <div class="hist-stat"><div class="hist-stat-label">BÄSTA</div><div class="hist-stat-val" style="color:var(--green)">${s.best!=null?msToDisplay(s.best):'—'}</div></div>
         <div class="hist-stat"><div class="hist-stat-label">TOTAL</div><div class="hist-stat-val">${s.totalMs?msToTotalDisplay(s.totalMs):'—'}</div></div>
       </div>
+      ${s.snapshot?`<img src="${s.snapshot}" alt="Bana" style="width:100%;border-radius:8px;border:1px solid var(--border);margin-top:8px;display:block">`:''}
       <details><summary class="hist-laps-toggle">Varvtider ▾</summary><div style="margin-top:6px">${lapsHtml}</div></details>
     </div>`;
   }).join('');
