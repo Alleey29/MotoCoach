@@ -399,7 +399,7 @@
       <button class="map-btn map-btn-secondary" onclick="centerOnMe()">📡 Centrera</button>
       <button class="map-btn map-btn-danger" onclick="clearAllLines()">✕ Rensa allt</button>
       <button class="map-btn map-btn-secondary" onclick="saveCurrentTrackPreset()">💾 Spara bana</button>
-      <button class="map-btn map-btn-secondary" onclick="loadTrackPresetPrompt()">📂 Ladda bana</button>
+      <select class="map-btn map-btn-secondary" id="trackPresetSelect" onchange="onTrackPresetSelect(this)" style="appearance:none;-webkit-appearance:none;cursor:pointer;font-weight:700;text-align:center;text-align-last:center;padding-right:24px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat"><option value="">📂 Ladda bana…</option></select>
     </div>
     <button onclick="switchTab('session')" style="width:100%;margin-top:14px;padding:14px;border:none;border-radius:12px;background:rgba(22,163,74,0.18);color:#16a34a;font-weight:700;font-size:15px;letter-spacing:1px;cursor:pointer;border:1px solid rgba(22,163,74,0.55)">✓ KLAR</button>
   </div>
@@ -943,18 +943,24 @@ function saveCurrentTrackPreset() {
   if(ex>=0) { if(!confirm('Bana "'+name+'" finns redan. Skriva över?')) return; tracks[ex]=rec; }
   else tracks.push(rec);
   saveTracks(tracks);
+  refreshTrackPresetSelect();
   showToast('✓ Bana sparad: '+name);
 }
-function loadTrackPresetPrompt() {
-  const tracks=loadTracks();
-  if(!tracks.length) { showToast('Inga sparade banor ännu'); return; }
-  const list=tracks.map((t,i)=>`${i+1}. ${t.name}`).join('\n');
-  const pick=prompt('Välj bana (skriv nummer):\n'+list);
-  if(!pick) return;
-  const idx=parseInt(pick,10)-1;
-  if(!Number.isFinite(idx)||idx<0||idx>=tracks.length) { showToast('Ogiltigt val'); return; }
-  applyTrackPreset(tracks[idx]);
+function refreshTrackPresetSelect() {
+  const sel=document.getElementById('trackPresetSelect'); if(!sel) return;
+  const tracks=loadTracks().slice().sort((a,b)=>a.name.localeCompare(b.name,'sv',{sensitivity:'base'}));
+  const cur=state.trackName||'';
+  sel.innerHTML='<option value="">📂 Ladda bana…</option>'+tracks.map(t=>`<option value="${t.id}"${t.name===cur?' selected':''}>${t.name}</option>`).join('');
+  if(!tracks.length) sel.innerHTML='<option value="">📂 Inga sparade banor</option>';
 }
+function onTrackPresetSelect(sel) {
+  const id=sel.value; if(!id) return;
+  const tracks=loadTracks();
+  const t=tracks.find(x=>x.id===id);
+  if(t) applyTrackPreset(t);
+  sel.blur();
+}
+function loadTrackPresetPrompt() { refreshTrackPresetSelect(); document.getElementById('trackPresetSelect')?.focus(); }
 function applyTrackPreset(t) {
   clearAllLines();
   state.startLine={points:t.startLine.points.map(p=>({lat:p.lat,lng:p.lng})), active:true, lastSide:null, lastCrossTime:0};
@@ -1705,7 +1711,7 @@ document.addEventListener('change', e=>{
   if(['v-laptime','v-delta','v-pb','comparisonModeInput','totalCalloutInput','targetLapInput','splitCmpInput'].includes(e.target.id)) { saveSessionVoice(); snapshotSessionVoice(); renderLapList&&renderLapList(); }
   if(['cv-laptime','cv-delta','cv-comparisonMode','cv-totalCallout','cv-targetLap','cv-splitCmp'].includes(e.target.id)) { saveCoachVoice(); renderCoachView&&renderCoachView(); }
 });
-setTimeout(()=>{ loadSessionVoice(); loadCoachVoice(); loadPassPrefs(); },10);
+setTimeout(()=>{ loadSessionVoice(); loadCoachVoice(); loadPassPrefs(); refreshTrackPresetSelect(); },10);
 function loadPassPrefs() {
   let v={}; try { v=JSON.parse(localStorage.getItem('mc_pass_prefs')||'{}'); } catch(e){}
   const cb=document.getElementById('useStructuredPass');
