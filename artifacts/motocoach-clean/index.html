@@ -747,7 +747,27 @@ function startActiveTiming(now=Date.now()) {
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
   speak('Tidtagning startad.'); showToast('✓ Tidtagning startad');
 }
+function ensureSessionMeta() {
+  const trackEl=document.getElementById('trackNameTop');
+  const nameEl=document.getElementById('sessionNameTop');
+  let track=(trackEl?.value||'').trim();
+  let sessionName=(nameEl?.value||'').trim();
+  while(!track) {
+    const v=prompt('Namn på banan (krävs för att spara sessionen):', state.trackName||'');
+    if(v===null) continue;
+    track=v.trim();
+  }
+  while(!sessionName) {
+    const v=prompt('Namn på sessionen (krävs för att spara sessionen):', '');
+    if(v===null) continue;
+    sessionName=v.trim();
+  }
+  if(trackEl) trackEl.value=track;
+  if(nameEl) nameEl.value=sessionName;
+  return { track, sessionName };
+}
 function stopSession() {
+  const meta=ensureSessionMeta();
   state.session=false; state.waitingForFirstCrossing=false;
   releaseWakeLock();
   const dbg=document.getElementById('crossDebug'); if(dbg) dbg.style.display='none';
@@ -761,22 +781,24 @@ function stopSession() {
   } else {
     speak('Session avslutad.');
   }
-  saveSessionToHistory();
+  saveSessionToHistory(meta);
   showToast(`Session sparad – ${state.lapTimes.length} varv`);
   updateStats();
 }
 
-function saveSessionToHistory() {
+function saveSessionToHistory(meta) {
   const now=Date.now(), d=new Date(now), pad=n=>String(n).padStart(2,'0');
   const dateStr=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const timeStr=`${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const track=(document.getElementById('trackNameTop')?.value||document.getElementById('trackNameInput')?.value||state.trackName||'Okänd bana').trim()||'Okänd bana';
-  const sessionName=(document.getElementById('sessionNameTop')?.value||'').trim();
+  const track=(meta?.track)||(document.getElementById('trackNameTop')?.value||state.trackName||'Okänd bana').trim()||'Okänd bana';
+  const sessionName=(meta?.sessionName)||(document.getElementById('sessionNameTop')?.value||'').trim();
   const all=loadHistory();
   const dayNumber=all.filter(s=>s.dateStr===dateStr).length+1;
   const laps=state.lapTimes.slice();
-  const best=Math.min(...laps), avg=Math.round(laps.reduce((a,b)=>a+b,0)/laps.length);
-  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, best, avg });
+  const best=laps.length?Math.min(...laps):null;
+  const avg=laps.length?Math.round(laps.reduce((a,b)=>a+b,0)/laps.length):null;
+  const totalMs=laps.reduce((a,b)=>a+b,0);
+  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, best, avg, totalMs });
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
 }
 function loadHistory() { try { return JSON.parse(localStorage.getItem('mc_sessions')||'[]'); } catch(e){ return []; } }
@@ -800,8 +822,8 @@ function renderHistory() {
       </div>
       <div class="hist-stats">
         <div class="hist-stat"><div class="hist-stat-label">VARV</div><div class="hist-stat-val" style="color:var(--red)">${s.laps.length}</div></div>
-        <div class="hist-stat"><div class="hist-stat-label">BÄSTA</div><div class="hist-stat-val" style="color:var(--green)">${msToDisplay(s.best)}</div></div>
-        <div class="hist-stat"><div class="hist-stat-label">SNITT</div><div class="hist-stat-val">${msToDisplay(s.avg)}</div></div>
+        <div class="hist-stat"><div class="hist-stat-label">BÄSTA</div><div class="hist-stat-val" style="color:var(--green)">${s.best!=null?msToDisplay(s.best):'—'}</div></div>
+        <div class="hist-stat"><div class="hist-stat-label">TOTAL</div><div class="hist-stat-val">${s.totalMs?msToTotalDisplay(s.totalMs):'—'}</div></div>
       </div>
       <details><summary class="hist-laps-toggle">Varvtider ▾</summary><div style="margin-top:6px">${lapsHtml}</div></details>
     </div>`;
