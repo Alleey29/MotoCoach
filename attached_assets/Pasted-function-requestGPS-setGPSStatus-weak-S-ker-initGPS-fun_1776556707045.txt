@@ -1,0 +1,67 @@
+function requestGPS() { setGPSStatus('weak','Söker...'); initGPS(); }
+
+function initGPS() {
+  if(state.gpsStarted) return;
+  if(!navigator.geolocation) { setGPSStatus('bad','GPS stöds ej'); return; }
+  state.gpsStarted = true;
+  setGPSStatus('weak','Söker...');
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      onGPSUpdate(pos);
+      state.gpsWatcher = navigator.geolocation.watchPosition(
+        onGPSUpdate, onGPSError,
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+      );
+    },
+    err => {
+      state.gpsStarted = false;
+      setGPSStatus('bad', err.code===1 ? 'Tillåt GPS ↑' : 'Tryck igen');
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+}
+
+function onGPSUpdate(pos) {
+  state.lastPos = pos;
+  const acc = Math.round(pos.coords.accuracy);
+  if(acc <= 5) setGPSStatus('ok', `GPS ±${acc}m`);
+  else if(acc <= 15) setGPSStatus('weak', `GPS ±${acc}m`);
+  else setGPSStatus('bad', `GPS ±${acc}m – vänta`);
+
+  if(window._myMarker) window._myMarker.setLatLng([pos.coords.latitude, pos.coords.longitude]);
+
+  // Kalibrering pågår – samla mätningar
+  if(state.calibrating) {
+    state.calibSamples.push({
+      lat: pos.coords.latitude,
+      lng: pos.coords.longitude,
+      acc: pos.coords.accuracy
+    });
+    const pct = Math.min(100, Math.round(state.calibSamples.length / 10 * 100));
+    document.getElementById('calibProgress').textContent = `Mäter... ${pct}%`;
+    if(state.calibSamples.length >= 10) finishCalibration();
+    return;
+  }
+
+  // Kolla startlinje
+  if(state.session && state.lineActive) {
+    checkLineCrossing(pos.coords.latitude, pos.coords.longitude);
+  }
+
+  // Kolla sektorlinjer
+  if(state.session && state.sectorLines.length > 0) {
+    state.sectorLines.forEach((line, i) => {
+      if(line.length === 2) checkSectorCrossing(pos.coords.latitude, pos.coords.longitude, line, i);
+    });
+  }
+}
+
+function onGPSError(err) {
+  state.gpsStarted = false;
+  setGPSStatus('bad', err.code===1 ? 'Tillåt GPS ↑' : 'Tryck igen');
+}
+
+function setGPSStatus(s, text) {
+  document.getElementById('gpsDot').className = 'gps-dot ' + s;
+  document.getElementById('gpsLabel').textContent = text;
+}

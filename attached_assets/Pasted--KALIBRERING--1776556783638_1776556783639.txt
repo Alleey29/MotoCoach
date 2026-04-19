@@ -1,0 +1,185 @@
+// ═══════════════════════════════════════════════
+// KALIBRERING
+// ═══════════════════════════════════════════════
+function startCalibration(target) {
+  if(!state.gpsStarted) {
+    showToast('Starta GPS först!'); return;
+  }
+  const acc = state.lastPos ? Math.round(state.lastPos.coords.accuracy) : 99;
+  if(acc > 15) {
+    showToast(`GPS för svag (±${acc}m) – vänta lite till`); return;
+  }
+
+  state.calibrating = true;
+  state.calibSamples = [];
+  state.calibTarget = target;
+
+  // Visa progress-UI
+  document.getElementById('calibModal').style.display = 'flex';
+  document.getElementById('calibTitle').textContent =
+    target === 'start' ? 'Kalibrerar startlinje...' :
+    `Kalibrerar mellantid ${target.replace('sector','')}...`;
+  document.getElementById('calibProgress').textContent = 'Mäter... 0%';
+
+  speak('Stå still. Kalibrerar position.');
+}
+
+function finishCalibration() {
+  state.calibrating = false;
+
+  // Filtrera bort mätningar med sämst precision
+  const sorted = [...state.calibSamples].sort((a,b) => a.acc - b.acc);
+  const best = sorted.slice(0, 7); // ta de 7 bästa av 10
+
+  // Beräkna medelvärde med full 7-decimalers precision
+  const avgLat = best.reduce((a,b) => a + b.lat, 0) / best.length;
+  const avgLng = best.reduce((a,b) => a + b.lng, 0) / best.length;
+  const avgAcc = Math.round(best.reduce((a,b) => a + b.acc, 0) / best.length);
+
+  const point = {
+    lat: parseFloat(avgLat.toFixed(7)),
+    lng: parseFloat(avgLng.toFixed(7))
+  };
+
+  document.getElementById('calibModal').style.display = 'none';
+
+  if(state.calibTarget === 'start') {
+    // Startlinjen behöver två punkter – beräkna automatiskt
+    // 5 meter åt varje håll vinkelrätt mot färdriktningen
+    const perpPoints = calcPerpendicularLine(point, 5);
+    state.linePoints = perpPoints;
+    state.lineActive = true;
+    state.lastCrossSide = null;
+
+    document.getElementById('lineDot').className = 'line-dot set';
+    document.getElementById('lineText').innerHTML =
+      `Startlinje kalibrerad ±${avgAcc}m – <strong>${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}</strong>`;
+
+    if(map) drawLineOnMap();
+    showToast(`✓ Startlinje satt! Precision: ±${avgAcc}m`);
+    speak(`Startlinje kalibrerad. Precision ${avgAcc} meter.`);
+
+  } else {
+    // Sektorlinje
+    const idx = parseInt(state.calibTarget.replace('sector','')) - 1;
+    const perpPoints = calcPerpendicularLine(point, 5);
+    state.sectorLines[idx] = perpPoints;
+    state.lastSectorSide[idx] = null;
+
+    showToast(`✓ Mellantid ${idx+1} satt! Precision: ±${avgAcc}m`);
+    speak(`Mellantid ${idx+1} kalibrerad.`);
+    if(map) drawSectorOnMap(idx);
+  }
+}
+
+function calcPerpendicularLine(center, meters) {
+  // Skapar en linje 'meters' åt varje håll från center
+  // Baserat på senaste körriktning om tillgänglig, annars E-W
+  let heading = 90; // default öst-väst
+  if(state.lastPos && state.lastPos.coords.heading) {
+    heading = state.lastPos.coords.heading;
+  }
+  // Vinkelrät = heading + 90 grader
+  const perpHeading = (heading + 90) % 360;
+  const rad = perpHeading * Math.PI / 180;
+  const dLat = (meters * Math.cos(rad)) / 111320;
+  const dLng = (meters * Math.sin(rad)) / (111320 * Math.cos(center.lat * Math.PI / 180));
+
+  return [
+    { lat: parseFloat((center.lat - dLat).toFixed(7)), lng: parseFloat((center.lng - dLng).toFixed(7)) },
+    { lat: parseFloat((center.lat + dLat).toFixed(7)), lng: parseFloat((center.lng + dLng).toFixed(7)) }
+  ];
+}
+
+// ═══════════════════════════════════════════════
+// LINJE & KORRIDOR-DETEKTERING
+// ═══════════════════════════════════════════════
+function checkLineCrossing(lat, lng) {
+  if(state.linePoints.length < 2) return;
+  const now = Date.now();
+  if(now - state.lastCrossTime < state.crossCooldown) return;
+
+  // Korridor-check – måste vara inom 8m från linjen
+  if(!isWithinCorridor(lat, lng, state.linePoints, 8)) return;
+
+  const p1 = state.linePoints[0], p2 = state.linePoints[1];
+  const side = sideOfLine(p1.lat, p1.lng, p2.lat, p2.lng, lat, lng);
+
+  if(state.lastCrossSide !== null && side !== 0 && side !== state.lastCrossSide) {
+    state.lastCrossTime = now;
+    triggerLapCrossing();
+  }
+  if(side !== 0) state.lastCrossSide = side;
+}
+
+function checkSectorCrossing(lat, lng, line, idx) {
+  const now = Date.now();
+  if(now - state.lastSectorCross[idx] < 10000) return;
+  if(!isWithinCorridor(lat, lng, line, 8)) return;
+
+  const p1 = line[0], p2 = line[1];
+  const side = sideOfLine(p1.lat, p1.lng, p2.lat, p2.lng, lat, lng);
+
+  if(state.lastSectorSide[idx] !== null && side !== 0 && side !== state.lastSectorSide[idx]) {
+    state.lastSectorCross[idx] = now;
+
+    // Räkna sektortid från start eller föregående sektor
+    const prevTime = idx === 0
+      ? state.lapStart
+      : (state.lastSectorCross[idx-1] || state.lapStart);
+    const sectorMs = now - prevTime;
+    state.currentSectorTimes[idx] = sectorMs;
+
+    const s = Math.floor(sectorMs / 1000);
+    const t = Math.floor((sectorMs % 1000) / 100);
+    speak(`Sektor ${idx+1}. ${s} komma ${t} sekunder.`);
+    showToast(`S${idx+1}: ${msToDisplay(sectorMs)}`);
+  }
+  if(side !== 0) state.lastSectorSide[idx] = side;
+}
+
+function isWithinCorridor(lat, lng, line, maxMeters) {
+  const p1 = line[0], p2 = line[1];
+  // Beräkna avstånd från punkt till linje
+  const A = lat - p1.lat;
+  const B = lng - p1.lng;
+  const C = p2.lat - p1.lat;
+  const D = p2.lng - p1.lng;
+  const dot = A*C + B*D;
+  const lenSq = C*C + D*D;
+  let t = lenSq !== 0 ? dot / lenSq : -1;
+  t = Math.max(0, Math.min(1, t));
+  const nearLat = p1.lat + t * C;
+  const nearLng = p1.lng + t * D;
+  const dist = getDistanceMeters(lat, lng, nearLat, nearLng);
+  return dist <= maxMeters;
+}
+
+function getDistanceMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const dLat = (lat2-lat1) * Math.PI/180;
+  const dLng = (lng2-lng1) * Math.PI/180;
+  const a = Math.sin(dLat/2)**2 +
+    Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function sideOfLine(x1, y1, x2, y2, px, py) {
+  const val = (x2-x1)*(py-y1) - (y2-y1)*(px-x1);
+  if(Math.abs(val) < 0.0000001) return 0;
+  return val > 0 ? 1 : -1;
+}
+
+function drawSectorOnMap(idx) {
+  const line = state.sectorLines[idx];
+  if(!line || line.length < 2 || !map) return;
+  const colors = ['#00b0ff','#00e676','#ffea00'];
+  L.polyline([[line[0].lat, line[0].lng],[line[1].lat, line[1].lng]], {
+    color: colors[idx], weight: 4, opacity: 0.9, dashArray: '8,4'
+  }).addTo(map);
+  const icon = L.divIcon({
+    html: `<div style="background:${colors[idx]};color:#000;font-size:9px;font-weight:bold;padding:2px 5px;border-radius:3px;font-family:monospace;">S${idx+1}</div>`,
+    className: '', iconAnchor: [12, 10]
+  });
+  L.marker([line[0].lat, line[0].lng], {icon}).addTo(map);
+}
