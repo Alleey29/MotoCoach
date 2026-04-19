@@ -426,59 +426,66 @@
 
 <!-- COACH VIEW -->
 <div class="view" id="view-coach">
+  <div id="coachConfigTop" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ TRÄNAR-INSTÄLLNINGAR</div>
+      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">döljs vid sessionsstart</div>
+    </div>
+
+    <div class="meta-card" id="coachLengthCard" style="background:#111;border-color:#2a2a2a">
+      <div class="meta-field">
+        <label>Pass-längd (minuter)</label>
+        <input class="meta-input" type="number" id="coachLengthMin" value="20" min="1" max="180" step="1">
+      </div>
+      <div class="meta-field">
+        <label>+ ANTAL VARV (+2V)</label>
+        <input class="meta-input" type="number" id="coachExtraLaps" value="2" min="0" max="10" step="1">
+      </div>
+    </div>
+
+    <div class="meta-card" style="background:#111;border-color:#2a2a2a">
+      <div class="meta-field">
+        <label>Sessionsnamn</label>
+        <input class="meta-input" type="text" id="coachSessionName" placeholder="Träning kväll" maxlength="40">
+      </div>
+      <div class="meta-field">
+        <label>Bana</label>
+        <input class="meta-input" type="text" id="coachTrackName" placeholder="Huskvarna MX" maxlength="40">
+      </div>
+    </div>
+
+    <div class="line-status" style="background:#111;border-color:#2a2a2a;color:#fff">
+      <div class="line-dot unset" id="coachLineDot"></div>
+      <div class="line-text" id="coachLineText" style="color:#fff">Använder samma startlinje som Karta-fliken</div>
+    </div>
+
+    <details class="settings-section" style="margin-bottom:0;background:#111;border-color:#2a2a2a;color:#fff">
+      <summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;color:#fff">🎧 Röstcoach (per förare)<span style="font-size:11px;color:#9ca3af;font-weight:400">justera ▾</span></summary>
+      <div style="margin-top:10px">
+        <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="cv-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="cv-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="field-label">Jämför varv mot</div>
+        <select class="field-input" id="cv-comparisonMode"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option><option value="fixed">Fast måltid (per förare)</option></select>
+        <div class="field-label">Standard-måltid (används om föraren saknar egen)</div>
+        <input class="field-input" type="text" id="cv-targetLap" value="" placeholder="t.ex. 1:23.4">
+        <div class="field-label">Jämför mellantider mot</div>
+        <select class="field-input" id="cv-splitCmp"><option value="previous">Föregående varvs samma mellantid</option><option value="best">Snabbaste mellantid</option></select>
+        <div class="field-label">Säg total körtid efter minuter</div>
+        <input class="field-input" type="text" id="cv-totalCallout" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
+      </div>
+    </details>
+  </div>
+
   <div class="timer-card" style="text-align:center">
     <div class="timer-label" id="coachClockLabel">PASS-KLOCKA</div>
     <div class="timer" id="coachClock" style="font-size:64px">--:--</div>
     <div id="coachClockSub" style="font-size:13px;color:var(--text-2);margin-top:4px">Startar när första föraren passerar</div>
   </div>
 
-  <div class="meta-card" id="coachLengthCard">
-    <div class="meta-field">
-      <label>Pass-längd (minuter)</label>
-      <input class="meta-input" type="number" id="coachLengthMin" value="20" min="1" max="180" step="1">
-    </div>
-    <div class="meta-field">
-      <label>+ ANTAL VARV (+2V)</label>
-      <input class="meta-input" type="number" id="coachExtraLaps" value="2" min="0" max="10" step="1">
-    </div>
-  </div>
-
-  <div class="meta-card">
-    <div class="meta-field">
-      <label>Sessionsnamn</label>
-      <input class="meta-input" type="text" id="coachSessionName" placeholder="Träning kväll" maxlength="40">
-    </div>
-    <div class="meta-field">
-      <label>Bana</label>
-      <input class="meta-input" type="text" id="coachTrackName" placeholder="Huskvarna MX" maxlength="40">
-    </div>
-  </div>
-
   <div class="session-controls">
     <button class="btn btn-start" id="coachMainBtn" onclick="toggleCoachSession()">Starta tränarsession</button>
     <button class="btn btn-secondary" onclick="openRiderForm()">+ Lägg till förare</button>
   </div>
-
-  <div class="line-status">
-    <div class="line-dot unset" id="coachLineDot"></div>
-    <div class="line-text" id="coachLineText">Använder samma startlinje som Karta-fliken</div>
-  </div>
-
-  <details class="settings-section" style="margin-bottom:14px">
-    <summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center">🎧 Röstcoach (per förare)<span style="font-size:11px;color:var(--text-2);font-weight:400">justera ▾</span></summary>
-    <div style="margin-top:10px">
-      <div class="toggle-row"><div><div class="toggle-label">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="cv-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
-      <div class="toggle-row"><div><div class="toggle-label">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="cv-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
-      <div class="field-label">Jämför varv mot</div>
-      <select class="field-input" id="cv-comparisonMode"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option><option value="fixed">Fast måltid (per förare)</option></select>
-      <div class="field-label">Standard-måltid (används om föraren saknar egen)</div>
-      <input class="field-input" type="text" id="cv-targetLap" value="" placeholder="t.ex. 1:23.4">
-      <div class="field-label">Jämför mellantider mot</div>
-      <select class="field-input" id="cv-splitCmp"><option value="previous">Föregående varvs samma mellantid</option><option value="best">Snabbaste mellantid</option></select>
-      <div class="field-label">Säg total körtid efter minuter</div>
-      <input class="field-input" type="text" id="cv-totalCallout" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
-    </div>
-  </details>
 
   <div class="lap-section-title" style="display:flex;justify-content:space-between;align-items:center">
     <span>Förare</span>
@@ -2054,6 +2061,7 @@ function toggleCoachSession() {
     r.finished=false; r.lastAnnouncedRound=null;
   });
   if(!coachState.timer) coachState.timer=setInterval(updateCoachTimers, 200);
+  const cfgTop=document.getElementById('coachConfigTop'); if(cfgTop) cfgTop.style.display='none';
   renderCoachView();
   showToast(`🏁 Tränarpass igång – ${coachState.lengthMin} min + ${coachState.extraLaps} varv`);
   speak('Tränarsession startad');
@@ -2061,6 +2069,7 @@ function toggleCoachSession() {
 function stopCoachSession() {
   coachState.session=false;
   clearInterval(coachState.timer); coachState.timer=null;
+  const cfgTop=document.getElementById('coachConfigTop'); if(cfgTop) cfgTop.style.display='';
   saveCoachSessionToHistory();
   coachState.riders.forEach(r=>{ r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; r.finished=false; r.nextTotalCalloutIndex=0; r.lastAnnouncedRound=null; });
   coachState.clockStart=null; coachState.timeUp=false; coachState.leaderId=null; coachState.broadcastRound=null; coachState.frozen=false; coachState.freezeTime=null;
