@@ -1,0 +1,14 @@
+{
+  "name": "MotoCoach",
+  "short_name": "MotoCoach",
+  "description": "GPS-baserad varvtidsmätare för motocross",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080808",
+  "theme_color": "#ff6a00",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
