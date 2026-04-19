@@ -691,7 +691,7 @@ function getDistanceMeters(lat1,lng1,lat2,lng2) {
 }
 function sideOfLine(x1,y1,x2,y2,px,py) {
   const v=(x2-x1)*(py-y1)-(y2-y1)*(px-x1);
-  if(Math.abs(v)<1e-7) return 0; return v>0?1:-1;
+  return v>0?1:v<0?-1:0;
 }
 function triggerLapCrossing() {
   const now=Date.now();
