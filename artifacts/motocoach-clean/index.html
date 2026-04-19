@@ -724,7 +724,6 @@ function toggleSession() { state.session?stopSession():startSession(); }
 function startSession() {
   if(!state.startLine.points||state.startLine.points.length<2) {
     showToast('Lägg först in en startlinje på kartan');
-    speak('Du måste lägga in en startlinje innan du kan starta sessionen.');
     switchTab('map');
     return;
   }
@@ -765,7 +764,7 @@ function startActiveTiming(now=Date.now()) {
   state.startLine.lastCrossTime=now;
   state.currentLapSplits=[];
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
-  speak('Tidtagning startad.'); showToast('✓ Tidtagning startad');
+  speak('Leeets goo!'); showToast('✓ Tidtagning startad');
 }
 function ensureSessionMeta() {
   const trackEl=document.getElementById('trackNameTop');
