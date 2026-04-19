@@ -313,6 +313,10 @@
       <label>Bana</label>
       <input class="meta-input" type="text" id="trackNameTop" placeholder="Huskvarna MX" maxlength="40">
     </div>
+    <div class="meta-field">
+      <label>Motorcykel</label>
+      <select class="meta-input" id="bikeSelectTop"></select>
+    </div>
   </div>
 
   <div class="session-controls">
@@ -418,6 +422,18 @@
     </div>
   </div>
   <div class="settings-section">
+    <div class="settings-title">Profil</div>
+    <div class="field-label">Namn</div>
+    <input class="field-input" type="text" id="profileNameInput" placeholder="Ditt namn">
+    <div class="field-label">Nummer på crossen</div>
+    <input class="field-input" type="text" id="profileNumberInput" placeholder="Ex: 42" maxlength="4">
+  </div>
+  <div class="settings-section">
+    <div class="settings-title">Motorcyklar</div>
+    <div id="bikesList" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;"></div>
+    <button class="btn btn-secondary" style="width:100%" onclick="addBikePrompt()">+ Lägg till motorcykel</button>
+  </div>
+  <div class="settings-section">
     <div class="settings-title">Session</div>
     <div class="field-label">Standardbana</div>
     <input class="field-input" type="text" id="trackNameInput" placeholder="Ex: Huskvarna MX">
@@ -448,7 +464,8 @@ const state = {
   session:false, waitingForFirstCrossing:false, lapTimes:[], bestLap:null, lapStart:null, sessionStart:null,
   timerInterval:null, trackName:'', comparisonMode:'previous',
   totalCalloutMinutes:[10,15,20,25], nextTotalCalloutIndex:0,
-  recordedPath:[],
+  recordedPath:[], sessionRunStart:null, selectedBikeId:null,
+  profile:{name:'',number:'',bikes:[]},
   lastPos:null, gpsWatcher:null, gpsStarted:false, gpsSampleCount:0, lastGPSTime:null, wakeLock:null,
   gpsCalibrated:false, gpsCalibPrecision:null,
   startLine:{points:[], active:false, lastSide:null, lastCrossTime:0},
@@ -820,7 +837,8 @@ function startSession() {
     return;
   }
   state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
-  state.recordedPath=[];
+  state.recordedPath=[]; state.sessionRunStart=Date.now();
+  const sel=document.getElementById('bikeSelectTop'); if(sel) state.selectedBikeId=sel.value||state.selectedBikeId||null;
   state.currentLapSplits=[]; state.previousLapSplits=[];
   state.startLine.lastSide=null; state.startLine.lastCrossTime=0;
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
@@ -880,7 +898,14 @@ function ensureSessionMeta() {
 }
 function stopSession() {
   const meta=ensureSessionMeta();
+  const runMs=state.sessionRunStart?(Date.now()-state.sessionRunStart):0;
+  const bike=state.profile.bikes.find(b=>b.id===state.selectedBikeId);
+  if(bike && runMs>0) {
+    bike.hours=(bike.hours||0)+runMs/3600000;
+    saveProfile(); renderBikesList(); renderBikeSelect();
+  }
   state.session=false; state.waitingForFirstCrossing=false;
+  state.sessionRunStart=null;
   releaseWakeLock();
   const dbg=document.getElementById('crossDebug'); if(dbg) dbg.style.display='none';
   clearInterval(state.timerInterval);
@@ -893,7 +918,7 @@ function stopSession() {
   } else {
     speak('Session avslutad.');
   }
-  saveSessionToHistory(meta);
+  saveSessionToHistory({...meta, runMs});
   showToast(`Session sparad – ${state.lapTimes.length} varv`);
   updateStats();
   resetSessionView();
@@ -926,7 +951,10 @@ function saveSessionToHistory(meta) {
   const avg=laps.length?Math.round(laps.reduce((a,b)=>a+b,0)/laps.length):null;
   const totalMs=laps.reduce((a,b)=>a+b,0);
   const snapshot=renderTrackSnapshot(state.recordedPath, state.startLine, state.splitLines);
-  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, best, avg, totalMs, snapshot });
+  const bike=state.profile.bikes.find(b=>b.id===state.selectedBikeId);
+  const bikeName=bike?bike.name:null;
+  const runMs=meta&&meta.runMs!=null?meta.runMs:null;
+  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, best, avg, totalMs, snapshot, bikeName, runMs });
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
 }
 function loadHistory() { try { return JSON.parse(localStorage.getItem('mc_sessions')||'[]'); } catch(e){ return []; } }
@@ -944,7 +972,7 @@ function renderHistory() {
         <div>
           <div class="hist-track">${s.track}</div>
           ${s.sessionName?`<div class="hist-name">${s.sessionName}</div>`:''}
-          <div class="hist-meta">${s.dateStr} · ${s.timeStr} · Pass ${s.dayNumber}</div>
+          <div class="hist-meta">${s.dateStr} · ${s.timeStr} · Pass ${s.dayNumber}${s.bikeName?` · ${s.bikeName}`:''}${s.runMs?` · drift ${(s.runMs/3600000).toFixed(2)}h`:''}</div>
         </div>
         <button class="hist-x" onclick="deleteHistoryEntry('${s.id}')">✕</button>
       </div>
@@ -1362,6 +1390,81 @@ function setTheme(name) {
   try { saved=localStorage.getItem('mc_theme')||'light'; } catch(e){}
   setTheme(saved);
 })();
+
+function loadProfile() {
+  try { state.profile=JSON.parse(localStorage.getItem('mc_profile'))||{name:'',number:'',bikes:[]}; } catch(e){ state.profile={name:'',number:'',bikes:[]}; }
+  if(!state.profile.bikes) state.profile.bikes=[];
+  try { state.selectedBikeId=localStorage.getItem('mc_selected_bike')||null; } catch(e){}
+}
+function saveProfile() {
+  try { localStorage.setItem('mc_profile', JSON.stringify(state.profile)); } catch(e){}
+}
+function renderProfile() {
+  const n=document.getElementById('profileNameInput'); if(n) n.value=state.profile.name||'';
+  const r=document.getElementById('profileNumberInput'); if(r) r.value=state.profile.number||'';
+  renderBikesList(); renderBikeSelect();
+}
+function renderBikesList() {
+  const box=document.getElementById('bikesList'); if(!box) return;
+  if(!state.profile.bikes.length) { box.innerHTML='<div class="empty-state" style="padding:14px;text-align:center;color:var(--text-2);font-size:13px">Inga motorcyklar tillagda</div>'; return; }
+  box.innerHTML=state.profile.bikes.map(b=>`
+    <div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-2)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <div style="font-weight:600">${escapeHtml(b.name)}</div>
+        <button class="text-btn-danger" onclick="deleteBike('${b.id}')" style="padding:2px 8px">Ta bort</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text-2)">
+        <span>Timmar:</span>
+        <input type="number" step="0.1" min="0" value="${(b.hours||0).toFixed(1)}" onchange="updateBikeHours('${b.id}', this.value)" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)">
+        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px" onclick="renameBike('${b.id}')">Byt namn</button>
+      </div>
+    </div>`).join('');
+}
+function escapeHtml(s){return String(s||'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);}
+function addBikePrompt() {
+  const name=prompt('Namn på motorcykeln (t.ex. Yamaha YZ250F):'); if(!name||!name.trim()) return;
+  const hStr=prompt('Aktuell timräknare (timmar, t.ex. 47.5):','0');
+  if(hStr===null) return;
+  const h=parseFloat((hStr||'0').replace(',','.'))||0;
+  state.profile.bikes.push({id:'b'+Date.now(), name:name.trim(), hours:Math.max(0,h)});
+  saveProfile(); renderBikesList(); renderBikeSelect();
+  showToast('✓ Motorcykel tillagd');
+}
+function deleteBike(id) {
+  if(!confirm('Ta bort motorcykeln?')) return;
+  state.profile.bikes=state.profile.bikes.filter(b=>b.id!==id);
+  if(state.selectedBikeId===id) { state.selectedBikeId=null; try{localStorage.removeItem('mc_selected_bike');}catch(e){} }
+  saveProfile(); renderBikesList(); renderBikeSelect();
+}
+function renameBike(id) {
+  const b=state.profile.bikes.find(x=>x.id===id); if(!b) return;
+  const n=prompt('Nytt namn:', b.name); if(!n||!n.trim()) return;
+  b.name=n.trim(); saveProfile(); renderBikesList(); renderBikeSelect();
+}
+function updateBikeHours(id, val) {
+  const b=state.profile.bikes.find(x=>x.id===id); if(!b) return;
+  const v=parseFloat(String(val).replace(',','.'));
+  if(!Number.isFinite(v)||v<0) { renderBikesList(); return; }
+  b.hours=v; saveProfile(); showToast('✓ Timmar uppdaterade');
+}
+function renderBikeSelect() {
+  const sel=document.getElementById('bikeSelectTop'); if(!sel) return;
+  if(!state.profile.bikes.length) { sel.innerHTML='<option value="">Ingen motorcykel – lägg till i Inställn.</option>'; return; }
+  const opts=['<option value="">– Välj motorcykel –</option>'].concat(
+    state.profile.bikes.map(b=>`<option value="${b.id}">${escapeHtml(b.name)} · ${(b.hours||0).toFixed(1)}h</option>`)
+  );
+  sel.innerHTML=opts.join('');
+  if(state.selectedBikeId && state.profile.bikes.some(b=>b.id===state.selectedBikeId)) sel.value=state.selectedBikeId;
+}
+document.addEventListener('change', e=>{
+  if(e.target && e.target.id==='bikeSelectTop') {
+    state.selectedBikeId=e.target.value||null;
+    try { if(state.selectedBikeId) localStorage.setItem('mc_selected_bike', state.selectedBikeId); else localStorage.removeItem('mc_selected_bike'); } catch(e){}
+  }
+  if(e.target && e.target.id==='profileNameInput') { state.profile.name=e.target.value; saveProfile(); }
+  if(e.target && e.target.id==='profileNumberInput') { state.profile.number=e.target.value; saveProfile(); }
+});
+loadProfile(); renderProfile();
 
 async function requestWakeLock() {
   if('wakeLock' in navigator) try { window._wakeLock=await navigator.wakeLock.request('screen'); } catch(e){}
