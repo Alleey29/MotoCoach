@@ -1,0 +1,121 @@
+function cancelCalibration() {
+  state.calibrating = false;
+  state.calibSamples = [];
+  document.getElementById('calibModal').style.display = 'none';
+  showToast('Kalibrering avbruten');
+}
+
+function updateCalibUI(target, lat, lng, acc) {
+  if(target === 'start') {
+    document.getElementById('status-start').textContent = `±${acc}m`;
+    document.getElementById('status-start').className = 'calib-status done';
+    document.getElementById('coord-start').textContent =
+      `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  } else {
+    const idx = target.replace('sector','');
+    const el = document.getElementById(`status-sector${idx}`);
+    if(el) { el.textContent = `±${acc}m`; el.className = 'calib-status done'; }
+  }
+}
+
+function clearAllLines() {
+  // Rensa startlinje
+  state.linePoints = [];
+  state.lineActive = false;
+  state.lastCrossSide = null;
+  state.lastCrossTime = 0;
+
+  // Rensa sektorer
+  state.sectorLines = [];
+  state.lastSectorSide = [null, null, null];
+  state.lastSectorCross = [0, 0, 0];
+  state.currentSectorTimes = [];
+
+  // Rensa karta
+  if(lineLayer) { map.removeLayer(lineLayer); lineLayer = null; }
+  tempMarkers.forEach(m => map.removeLayer(m));
+  tempMarkers = [];
+
+  // Återställ UI
+  document.getElementById('lineDot').className = 'line-dot unset';
+  document.getElementById('lineText').innerHTML = 'Ingen startlinje – gå till <strong>KARTA</strong>';
+  document.getElementById('status-start').textContent = 'EJ SATT';
+  document.getElementById('status-start').className = 'calib-status empty';
+  document.getElementById('coord-start').textContent = 'Stå still exakt vid linjen och tryck';
+  ['sector1','sector2','sector3'].forEach(s => {
+    const el = document.getElementById(`status-${s}`);
+    if(el) { el.textContent = 'EJ SATT'; el.className = 'calib-status empty'; }
+  });
+
+  showToast('Alla linjer rensade');
+}
+
+function centerOnMe() {
+  if(!state.lastPos || !map) { showToast('GPS inte klar ännu'); return; }
+  map.setView([state.lastPos.coords.latitude, state.lastPos.coords.longitude], 18);
+}
+
+function finishCalibration() {
+  state.calibrating = false;
+
+  // Filtrera bort sämsta mätningarna
+  const sorted = [...state.calibSamples].sort((a,b) => a.acc - b.acc);
+  const best = sorted.slice(0, 7);
+
+  const avgLat = best.reduce((a,b) => a + b.lat, 0) / best.length;
+  const avgLng = best.reduce((a,b) => a + b.lng, 0) / best.length;
+  const avgAcc = Math.round(best.reduce((a,b) => a + b.acc, 0) / best.length);
+
+  const point = {
+    lat: parseFloat(avgLat.toFixed(7)),
+    lng: parseFloat(avgLng.toFixed(7))
+  };
+
+  // Uppdatera progress till 100%
+  document.getElementById('calibProgress').textContent = '100%';
+  const ring = document.getElementById('calibRing');
+  if(ring) ring.style.strokeDashoffset = '0';
+
+  setTimeout(() => {
+    document.getElementById('calibModal').style.display = 'none';
+
+    if(state.calibTarget === 'start') {
+      const perpPoints = calcPerpendicularLine(point, 6);
+      state.linePoints = perpPoints;
+      state.lineActive = true;
+      state.lastCrossSide = null;
+
+      document.getElementById('lineDot').className = 'line-dot set';
+      document.getElementById('lineText').innerHTML =
+        `Startlinje aktiv ±${avgAcc}m – <strong>${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}</strong>`;
+
+      updateCalibUI('start', point.lat, point.lng, avgAcc);
+      if(map) drawLineOnMap();
+      showToast(`✓ Startlinje kalibrerad! ±${avgAcc}m`);
+      speak(`Startlinje kalibrerad. Precision plus minus ${avgAcc} meter. Klar att köra!`);
+
+    } else {
+      const idx = parseInt(state.calibTarget.replace('sector','')) - 1;
+      const perpPoints = calcPerpendicularLine(point, 6);
+      if(!state.sectorLines) state.sectorLines = [];
+      state.sectorLines[idx] = perpPoints;
+      state.lastSectorSide[idx] = null;
+
+      updateCalibUI(state.calibTarget, point.lat, point.lng, avgAcc);
+      if(map) drawSectorOnMap(idx);
+      showToast(`✓ Mellantid ${idx+1} kalibrerad! ±${avgAcc}m`);
+      speak(`Mellantid ${idx+1} kalibrerad.`);
+    }
+  }, 400);
+}
+
+// Uppdatera progress-ring under kalibrering
+function updateCalibProgress() {
+  const pct = Math.min(100, Math.round(state.calibSamples.length / 10 * 100));
+  document.getElementById('calibProgress').textContent = `${pct}%`;
+  const ring = document.getElementById('calibRing');
+  if(ring) {
+    const offset = 213 - (213 * pct / 100);
+    ring.style.strokeDashoffset = offset;
+  }
+}
