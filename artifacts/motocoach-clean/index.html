@@ -1233,14 +1233,13 @@ function updateTimer() {
     el.className='delta-val '+(d<0?'faster':'slower');
   }
 }
-// Auto-trigger timeUp announcement i pass-läge när minuten passeras
+// Auto-flagga timeUp i pass-läge när minuten passeras (tyst – meddelandet kommer vid nästa passering)
 setInterval(()=>{
   if(!state.session || !isPassMode() || !state.sessionStart || state.passTimeUp) return;
   const cfg=getPassConfig();
   if((Date.now()-state.sessionStart)>=cfg.lengthMin*60000) {
     state.passTimeUp=true;
     state.passLapsRemaining=cfg.extraLaps;
-    speak('Tiden är ute');
   }
 }, 500);
 
