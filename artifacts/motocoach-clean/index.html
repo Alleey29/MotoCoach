@@ -582,45 +582,59 @@ function adaptiveCorridor(baseM) {
   const acc=state.lastPos?state.lastPos.coords.accuracy:0;
   return Math.max(baseM, Math.min(40, acc + 4));
 }
+function distToSegment(lat,lng,p1,p2) {
+  const A=lat-p1.lat, B=lng-p1.lng, C=p2.lat-p1.lat, D=p2.lng-p1.lng;
+  const dot=A*C+B*D, lenSq=C*C+D*D;
+  let t=lenSq!==0?dot/lenSq:-1; t=Math.max(0,Math.min(1,t));
+  const nL=p1.lat+t*C, nLn=p1.lng+t*D;
+  return getDistanceMeters(lat,lng,nL,nLn);
+}
 function checkStartLineCrossing(lat,lng) {
   if(state.startLine.points.length<2) return;
   const now=Date.now();
   if(now-state.startLine.lastCrossTime<state.crossCooldown) return;
-  if(!isWithinCorridor(lat,lng,state.startLine.points,adaptiveCorridor(8))) return;
   const p1=state.startLine.points[0], p2=state.startLine.points[1];
+  const dist=distToSegment(lat,lng,p1,p2);
   const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
-  if(state.startLine.lastSide!==null&&side!==0&&side!==state.startLine.lastSide) {
-    state.startLine.lastCrossTime=now; triggerLapCrossing();
+  const corridor=adaptiveCorridor(8);
+  // Reset side tracking if too far from line
+  if(dist>60) { state.startLine.lastSide=null; state.startLine.lastDist=null; return; }
+  if(state.startLine.lastSide!==null && side!==0 && side!==state.startLine.lastSide) {
+    const minDist=Math.min(dist, state.startLine.lastDist!=null?state.startLine.lastDist:Infinity);
+    if(minDist<=corridor) {
+      state.startLine.lastCrossTime=now;
+      triggerLapCrossing();
+    }
   }
-  if(side!==0) state.startLine.lastSide=side;
+  if(side!==0) { state.startLine.lastSide=side; state.startLine.lastDist=dist; }
 }
 function checkSplitCrossings(lat,lng) {
   const now=Date.now();
   state.splitLines.forEach((line,index)=>{
     if(now-line.lastCrossTime<state.splitCrossCooldown) return;
     if(state.currentLapSplits[index]!==undefined) return;
-    if(!isWithinCorridor(lat,lng,line.points,adaptiveCorridor(8))) return;
     const p1=line.points[0], p2=line.points[1];
+    const dist=distToSegment(lat,lng,p1,p2);
     const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
-    if(line.lastSide!==null&&side!==0&&side!==line.lastSide) {
-      line.lastCrossTime=now;
-      const splitMs=now-state.lapStart;
-      state.currentLapSplits[index]=splitMs;
-      const prev=state.previousLapSplits[index];
-      if(prev!==undefined) speak(`Mellantid ${index+1}. ${diffSpeech(splitMs-prev)}`);
-      else speak(`Mellantid ${index+1}.`);
-      showToast(`M${index+1}: ${msToDisplay(splitMs)}`);
+    const corridor=adaptiveCorridor(8);
+    if(dist>60) { line.lastSide=null; line.lastDist=null; return; }
+    if(line.lastSide!==null && side!==0 && side!==line.lastSide) {
+      const minDist=Math.min(dist, line.lastDist!=null?line.lastDist:Infinity);
+      if(minDist<=corridor) {
+        line.lastCrossTime=now;
+        const splitMs=now-state.lapStart;
+        state.currentLapSplits[index]=splitMs;
+        const prev=state.previousLapSplits[index];
+        if(prev!==undefined) speak(`Mellantid ${index+1}. ${diffSpeech(splitMs-prev)}`);
+        else speak(`Mellantid ${index+1}.`);
+        showToast(`M${index+1}: ${msToDisplay(splitMs)}`);
+      }
     }
-    if(side!==0) line.lastSide=side;
+    if(side!==0) { line.lastSide=side; line.lastDist=dist; }
   });
 }
 function isWithinCorridor(lat,lng,line,maxMeters) {
-  const p1=line[0], p2=line[1];
-  const A=lat-p1.lat, B=lng-p1.lng, C=p2.lat-p1.lat, D=p2.lng-p1.lng;
-  const dot=A*C+B*D, lenSq=C*C+D*D;
-  let t=lenSq!==0?dot/lenSq:-1; t=Math.max(0,Math.min(1,t));
-  const nL=p1.lat+t*C, nLn=p1.lng+t*D;
-  return getDistanceMeters(lat,lng,nL,nLn)<=maxMeters;
+  return distToSegment(lat,lng,line[0],line[1])<=maxMeters;
 }
 function getDistanceMeters(lat1,lng1,lat2,lng2) {
   const R=6371000, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
