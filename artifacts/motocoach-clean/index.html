@@ -1479,6 +1479,7 @@ function renderBikesList() {
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','oil')">+ Oljebyte</button>
         <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','oilfilter')">+ Oljefilter</button>
+        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','other')">+ Övrigt</button>
         <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px" onclick="toggleServiceBook('${b.id}')">${open?'Stäng':'📖 Servicebok'}</button>
       </div>
       ${open?`
@@ -1505,13 +1506,22 @@ function setOilInterval(id,val){ const b=state.profile.bikes.find(x=>x.id===id);
 function logService(id,type){
   const b=state.profile.bikes.find(x=>x.id===id); if(!b) return;
   const cur=(b.hours||0).toFixed(1);
-  const label=type==='oil'?'oljebyte':'oljefilterbyte';
+  let customLabel='';
+  if(type==='other') {
+    customLabel=prompt('Vad utfördes? (t.ex. Drivpaket, Stötdämparservice, Bromsbelägg)','');
+    if(customLabel===null) return;
+    customLabel=customLabel.trim();
+    if(!customLabel) { showToast('Beskrivning krävs'); return; }
+  }
+  const label=type==='oil'?'oljebyte':type==='oilfilter'?'oljefilterbyte':customLabel.toLowerCase();
   const hStr=prompt(`Vid hur många timmar utfördes ${label}?`, cur);
   if(hStr===null) return;
   const h=parseFloat(String(hStr).replace(',','.'));
   if(!Number.isFinite(h)||h<0) { showToast('Ogiltigt timvärde'); return; }
   const note=prompt('Notering (valfritt):','')||'';
-  ensureService(b).log.push({ id:'sv'+Date.now(), type, hours:h, date:Date.now(), note:note.trim() });
+  const entry={ id:'sv'+Date.now(), type, hours:h, date:Date.now(), note:note.trim() };
+  if(type==='other') entry.label=customLabel;
+  ensureService(b).log.push(entry);
   saveProfile(); renderBikesList();
   showToast('✓ Service loggad');
 }
