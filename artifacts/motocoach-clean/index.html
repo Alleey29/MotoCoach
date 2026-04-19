@@ -295,12 +295,16 @@
 
 <!-- SESSION VIEW -->
 <div class="view active" id="view-session">
-  <div id="sessionConfigTop">
-    <label style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:14px;cursor:pointer">
+  <div id="sessionConfigTop" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ SESSIONS-INSTÄLLNINGAR</div>
+      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">döljs vid sessionsstart</div>
+    </div>
+    <label style="display:flex;align-items:center;gap:10px;background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:12px 14px;margin-bottom:14px;cursor:pointer;color:#fff">
       <input type="checkbox" id="useStructuredPass" style="width:18px;height:18px;accent-color:var(--red);cursor:pointer">
       <span style="font-weight:600;font-size:14px">Ange pass (körtid + extra varv)</span>
     </label>
-    <div class="meta-card" id="sessionPassCard" style="display:none">
+    <div class="meta-card" id="sessionPassCard" style="display:none;background:#111;border-color:#2a2a2a">
       <div class="meta-field">
         <label>Pass-längd (minuter)</label>
         <input class="meta-input" type="number" id="sessionLengthMin" value="20" min="1" max="180" step="1">
@@ -310,7 +314,7 @@
         <input class="meta-input" type="number" id="sessionExtraLaps" value="2" min="0" max="10" step="1">
       </div>
     </div>
-    <div class="meta-card">
+    <div class="meta-card" style="background:#111;border-color:#2a2a2a">
       <div class="meta-field">
         <label>Sessionsnamn</label>
         <input class="meta-input" type="text" id="sessionNameTop" placeholder="Träning kväll" maxlength="40">
@@ -321,7 +325,7 @@
       </div>
       <div class="meta-field" style="grid-column:1 / -1;text-align:center">
         <label>Bana</label>
-        <div class="meta-input" id="trackNameDisplay" style="display:flex;align-items:center;justify-content:center;color:var(--text-2);font-style:italic">Ingen bana laddad</div>
+        <div class="meta-input" id="trackNameDisplay" style="display:flex;align-items:center;justify-content:center;color:#9ca3af;font-style:italic">Ingen bana laddad</div>
         <input type="hidden" id="trackNameTop">
       </div>
     </div>
@@ -346,27 +350,31 @@
   <div class="lap-section-title">Varvtider</div>
   <div id="lapList"><div class="empty-state">Starta en session för att börja mäta</div></div>
 
-  <div id="sessionConfig">
-    <div class="line-status" style="margin-top:14px">
-      <div class="line-dot unset" id="lineDot"></div>
-      <div class="line-text" id="lineText">Ingen startlinje – gå till <strong>Karta</strong></div>
+  <div id="sessionConfig" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-top:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ RÖST & LINJE</div>
+      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">döljs vid sessionsstart</div>
     </div>
-    <div id="crossDebug" style="display:none;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-family:var(--mono);font-size:11px;color:var(--text-2);line-height:1.6;white-space:pre-wrap;">
+    <div class="line-status" style="background:#111;border-color:#2a2a2a;color:#fff">
+      <div class="line-dot unset" id="lineDot"></div>
+      <div class="line-text" id="lineText" style="color:#fff">Ingen startlinje – gå till <strong>Karta</strong></div>
+    </div>
+    <div id="crossDebug" style="display:none;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-family:var(--mono);font-size:11px;color:#9ca3af;line-height:1.6;white-space:pre-wrap;">
       <span id="crossDebugText">–</span>
     </div>
 
-    <details class="settings-section" style="margin-bottom:14px">
-      <summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center">🎧 Röstcoach<span style="font-size:11px;color:var(--text-2);font-weight:400">justera ▾</span></summary>
+    <details class="settings-section" style="margin-bottom:0;background:#111;border-color:#2a2a2a;color:#fff">
+      <summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;color:#fff">🎧 Röstcoach<span style="font-size:11px;color:#9ca3af;font-weight:400">justera ▾</span></summary>
       <div style="margin-top:10px">
-        <div class="toggle-row"><div><div class="toggle-label">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="v-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
-        <div class="toggle-row"><div><div class="toggle-label">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="v-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="v-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="v-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
         <div class="field-label">Jämför varv mot</div>
         <select class="field-input" id="comparisonModeInput"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option><option value="fixed">Fast måltid</option></select>
         <div class="field-label">Måltid (används vid Fast måltid – t.ex. 1:23.4 eller 83.4)</div>
         <input class="field-input" type="text" id="targetLapInput" value="" placeholder="t.ex. 1:23.4">
         <div class="field-label">Jämför mellantider mot</div>
         <select class="field-input" id="splitCmpInput"><option value="previous">Föregående varvs samma mellantid</option><option value="best">Snabbaste mellantid</option></select>
-        <div class="toggle-row"><div><div class="toggle-label">Nytt personbästa</div><div class="toggle-sub">Fira när du slår rekordet</div></div><label class="toggle"><input type="checkbox" id="v-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Nytt personbästa</div><div class="toggle-sub">Fira när du slår rekordet</div></div><label class="toggle"><input type="checkbox" id="v-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
         <div class="field-label">Säg total körtid efter minuter</div>
         <input class="field-input" type="text" id="totalCalloutInput" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
       </div>
