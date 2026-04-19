@@ -1404,21 +1404,122 @@ function renderProfile() {
   const r=document.getElementById('profileNumberInput'); if(r) r.value=state.profile.number||'';
   renderBikesList(); renderBikeSelect();
 }
+function ensureService(b) {
+  if(!b.service) b.service={ isNew:true, oilInterval:10, log:[] };
+  if(b.service.isNew==null) b.service.isNew=true;
+  if(!b.service.oilInterval) b.service.oilInterval=10;
+  if(!Array.isArray(b.service.log)) b.service.log=[];
+  return b.service;
+}
+function bikeServiceStatus(b) {
+  const s=ensureService(b); const interval=s.oilInterval||10;
+  const log=s.log.slice().sort((a,b)=>a.hours-b.hours);
+  const oils=log.filter(e=>e.type==='oil');
+  const filters=log.filter(e=>e.type==='oilfilter');
+  let nextOil;
+  if(oils.length===0) nextOil = s.isNew ? 5 : interval;
+  else nextOil = oils[oils.length-1].hours + interval;
+  const lastFilterH = filters.length ? filters[filters.length-1].hours : -Infinity;
+  const oilsSinceFilter = oils.filter(o=>o.hours>lastFilterH).length;
+  let nextFilter;
+  if(filters.length===0) {
+    if(oils.length>=2) nextFilter=oils[1].hours;
+    else if(oils.length===1) nextFilter=oils[0].hours+interval;
+    else nextFilter = (s.isNew?5:interval);
+  } else {
+    if(oilsSinceFilter>=2) nextFilter=oils[oils.length-1].hours;
+    else if(oilsSinceFilter===1) nextFilter=oils[oils.length-1].hours+interval;
+    else nextFilter=(oils.length?oils[oils.length-1].hours:0)+interval;
+  }
+  return { nextOil, nextFilter };
+}
+function statusBadge(due, current) {
+  const diff=due-current;
+  let bg='#16a34a', txt='#fff', label='om '+diff.toFixed(1)+'h';
+  if(diff<=0) { bg='#dc2626'; label='NU ('+Math.abs(diff).toFixed(1)+'h över)'; }
+  else if(diff<=1) { bg='#f59e0b'; label='snart ('+diff.toFixed(1)+'h)'; }
+  return `<span style="background:${bg};color:${txt};padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600">${label}</span>`;
+}
+function renderServiceLog(b) {
+  const s=ensureService(b);
+  const log=s.log.slice().sort((a,b)=>b.hours-a.hours);
+  if(!log.length) return '<div style="color:var(--text-2);font-size:12px;padding:6px 0">Inga noteringar ännu</div>';
+  return log.map(e=>{
+    const label=e.type==='oil'?'🛢️ Oljebyte':e.type==='oilfilter'?'🔧 Oljefilterbyte':'📝 '+(e.label||'Notering');
+    const date=e.date?new Date(e.date).toLocaleDateString('sv-SE'):'';
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--border);font-size:12px">
+      <div><div style="font-weight:600">${label}</div><div style="color:var(--text-2)">${date} · vid ${e.hours.toFixed(1)}h${e.note?' · '+escapeHtml(e.note):''}</div></div>
+      <button class="text-btn-danger" style="padding:2px 6px;font-size:11px" onclick="deleteServiceEntry('${b.id}','${e.id}')">✕</button>
+    </div>`;
+  }).join('');
+}
 function renderBikesList() {
   const box=document.getElementById('bikesList'); if(!box) return;
   if(!state.profile.bikes.length) { box.innerHTML='<div class="empty-state" style="padding:14px;text-align:center;color:var(--text-2);font-size:13px">Inga motorcyklar tillagda</div>'; return; }
-  box.innerHTML=state.profile.bikes.map(b=>`
+  box.innerHTML=state.profile.bikes.map(b=>{
+    const s=ensureService(b);
+    const cur=b.hours||0;
+    const st=bikeServiceStatus(b);
+    const open=state._openServiceBikeId===b.id;
+    return `
     <div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-2)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
         <div style="font-weight:600">${escapeHtml(b.name)}</div>
         <button class="text-btn-danger" onclick="deleteBike('${b.id}')" style="padding:2px 8px">Ta bort</button>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text-2)">
+      <div style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text-2);margin-bottom:8px">
         <span>Timmar:</span>
-        <input type="number" step="0.1" min="0" value="${(b.hours||0).toFixed(1)}" onchange="updateBikeHours('${b.id}', this.value)" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)">
+        <input type="number" step="0.1" min="0" value="${cur.toFixed(1)}" onchange="updateBikeHours('${b.id}', this.value)" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)">
         <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px" onclick="renameBike('${b.id}')">Byt namn</button>
       </div>
-    </div>`).join('');
+      <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span>🛢️ Nästa oljebyte vid ${st.nextOil.toFixed(1)}h</span>${statusBadge(st.nextOil,cur)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span>🔧 Nästa oljefilter vid ${st.nextFilter.toFixed(1)}h</span>${statusBadge(st.nextFilter,cur)}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','oil')">+ Oljebyte</button>
+        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','oilfilter')">+ Oljefilter</button>
+        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px" onclick="toggleServiceBook('${b.id}')">${open?'Stäng':'📖 Servicebok'}</button>
+      </div>
+      ${open?`
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;margin-bottom:8px">
+          <label style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span>Ny hoj (första oljebyte vid 5h)</span>
+            <input type="checkbox" ${s.isNew?'checked':''} onchange="setBikeNew('${b.id}',this.checked)">
+          </label>
+          <label style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span>Oljebyte intervall (h)</span>
+            <input type="number" step="0.5" min="1" value="${s.oilInterval}" onchange="setOilInterval('${b.id}',this.value)" style="width:80px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)">
+          </label>
+        </div>
+        <div style="font-weight:600;font-size:12px;margin-bottom:4px">Logg</div>
+        ${renderServiceLog(b)}
+      </div>`:''}
+    </div>`;
+  }).join('');
+}
+function toggleServiceBook(id){ state._openServiceBikeId = state._openServiceBikeId===id ? null : id; renderBikesList(); }
+function setBikeNew(id,val){ const b=state.profile.bikes.find(x=>x.id===id); if(!b) return; ensureService(b).isNew=!!val; saveProfile(); renderBikesList(); }
+function setOilInterval(id,val){ const b=state.profile.bikes.find(x=>x.id===id); if(!b) return; const v=parseFloat(String(val).replace(',','.')); if(!Number.isFinite(v)||v<=0) return renderBikesList(); ensureService(b).oilInterval=v; saveProfile(); renderBikesList(); }
+function logService(id,type){
+  const b=state.profile.bikes.find(x=>x.id===id); if(!b) return;
+  const cur=(b.hours||0).toFixed(1);
+  const label=type==='oil'?'oljebyte':'oljefilterbyte';
+  const hStr=prompt(`Vid hur många timmar utfördes ${label}?`, cur);
+  if(hStr===null) return;
+  const h=parseFloat(String(hStr).replace(',','.'));
+  if(!Number.isFinite(h)||h<0) { showToast('Ogiltigt timvärde'); return; }
+  const note=prompt('Notering (valfritt):','')||'';
+  ensureService(b).log.push({ id:'sv'+Date.now(), type, hours:h, date:Date.now(), note:note.trim() });
+  saveProfile(); renderBikesList();
+  showToast('✓ Service loggad');
+}
+function deleteServiceEntry(bikeId,entryId){
+  const b=state.profile.bikes.find(x=>x.id===bikeId); if(!b) return;
+  if(!confirm('Ta bort posten?')) return;
+  ensureService(b).log=b.service.log.filter(e=>e.id!==entryId);
+  saveProfile(); renderBikesList();
 }
 function escapeHtml(s){return String(s||'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);}
 function addBikePrompt() {
