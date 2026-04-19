@@ -526,6 +526,14 @@
     <button class="btn btn-secondary" style="width:100%" onclick="addBikePrompt()">+ Lägg till motorcykel</button>
   </div>
   <div class="settings-section">
+    <div class="settings-title">Skärmlås</div>
+    <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer">
+      <input type="checkbox" id="lockEnabledToggle" onchange="setLockEnabled(this.checked)">
+      <span>Lås skärmen automatiskt när session startas</span>
+    </label>
+    <div style="font-size:12px;color:var(--text-2);margin-top:6px;line-height:1.4">När den är aktiv kan du fortfarande skrolla för att se tider, men knappar är blockerade. Svep låsikonen åt vänster för att låsa upp.</div>
+  </div>
+  <div class="settings-section">
     <div class="settings-title">Språk</div>
     <div class="theme-picker" style="grid-template-columns:1fr 1fr">
       <button class="theme-opt" data-lang-opt="sv" onclick="setLanguage('sv')" data-no-i18n>
@@ -570,6 +578,14 @@
 
 <div id="toast"></div>
 <div id="crossingFlash"></div>
+
+<!-- LOCK PILL (visas när skärmen är låst) -->
+<div id="lockPill" style="display:none;position:fixed;right:14px;bottom:18px;z-index:99999;user-select:none;-webkit-user-select:none;touch-action:none">
+  <div id="lockPillTrack" style="position:relative;width:200px;height:54px;border-radius:30px;background:rgba(0,0,0,0.78);border:1px solid rgba(255,255,255,0.18);box-shadow:0 6px 18px rgba(0,0,0,0.45);overflow:hidden">
+    <div id="lockPillHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#bbb;font-size:12px;font-weight:600;letter-spacing:0.5px;pointer-events:none">◀ SVEP FÖR ATT LÅSA UPP</div>
+    <div id="lockPillKnob" style="position:absolute;top:4px;right:4px;width:46px;height:46px;border-radius:50%;background:#dc2626;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,0.5);transition:transform 0.18s">🔒</div>
+  </div>
+</div>
 
 <!-- RIDER FORM MODAL -->
 <div id="riderFormBackdrop" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;padding:20px">
@@ -1079,6 +1095,7 @@ function startSession() {
   renderLapList();
   renderDebugPanel();
   acquireWakeLock();
+  if(state.lockEnabled) setTimeout(lockScreen, 350);
 }
 async function acquireWakeLock() {
   try {
@@ -2122,6 +2139,7 @@ function toggleCoachSession() {
   const cfgTop=document.getElementById('coachConfigTop'); if(cfgTop) cfgTop.style.display='none';
   renderCoachView();
   showToast(`🏁 Tränarpass igång – ${coachState.lengthMin} min + ${coachState.extraLaps} varv`);
+  if(state.lockEnabled) setTimeout(lockScreen, 350);
 }
 function stopCoachSession() {
   coachState.session=false;
@@ -2436,6 +2454,112 @@ document.addEventListener('touchstart', function unlock() {
   window.speechSynthesis.speak(u);
   document.removeEventListener('touchstart', unlock);
 },{once:true});
+
+// ─────────────── SKÄRMLÅS ───────────────
+state.lockEnabled = false;
+state.locked = false;
+try { state.lockEnabled = localStorage.getItem('mc_lock_enabled')==='1'; } catch(e){}
+function setLockEnabled(v) {
+  state.lockEnabled = !!v;
+  try { localStorage.setItem('mc_lock_enabled', v?'1':'0'); } catch(e){}
+}
+function lockScreen() {
+  if(state.locked) return;
+  state.locked = true;
+  const pill=document.getElementById('lockPill');
+  const knob=document.getElementById('lockPillKnob');
+  if(pill) pill.style.display='block';
+  if(knob) knob.style.transform='translateX(0)';
+  document.body.classList.add('screen-locked');
+}
+function unlockScreen() {
+  state.locked = false;
+  const pill=document.getElementById('lockPill');
+  if(pill) pill.style.display='none';
+  document.body.classList.remove('screen-locked');
+}
+// Globalt block av interaktion när låst – tillåter scroll
+function _isPillTarget(t){ return t && t.closest && t.closest('#lockPill'); }
+['click','dblclick','contextmenu','pointerdown','mousedown','mouseup','focusin','submit','change','input','keydown'].forEach(evt=>{
+  document.addEventListener(evt, e=>{
+    if(!state.locked) return;
+    if(_isPillTarget(e.target)) return;
+    e.preventDefault && e.preventDefault();
+    e.stopPropagation && e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+  }, true);
+});
+// Låt touchmove (=scroll) gå igenom; blockera bara taps
+let _lockTouch = null;
+document.addEventListener('touchstart', e=>{
+  if(!state.locked) return;
+  if(_isPillTarget(e.target)) return;
+  const t=e.touches[0];
+  _lockTouch = { x:t.clientX, y:t.clientY, moved:false };
+}, true);
+document.addEventListener('touchmove', e=>{
+  if(!state.locked || !_lockTouch) return;
+  if(_isPillTarget(e.target)) return;
+  const t=e.touches[0];
+  if(Math.abs(t.clientX-_lockTouch.x)>5 || Math.abs(t.clientY-_lockTouch.y)>5) _lockTouch.moved=true;
+}, true);
+document.addEventListener('touchend', e=>{
+  if(!state.locked) { _lockTouch=null; return; }
+  if(_isPillTarget(e.target)) { _lockTouch=null; return; }
+  if(_lockTouch && !_lockTouch.moved) {
+    e.preventDefault && e.preventDefault();
+    e.stopPropagation && e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+  }
+  _lockTouch=null;
+}, true);
+// Svep låsknappen åt vänster för att låsa upp
+(function(){
+  let dragging=false, startX=0, dx=0;
+  const MAX=146; // 200 - 46 - 4*2
+  function onStart(e) {
+    const knob=document.getElementById('lockPillKnob');
+    if(!knob || !state.locked) return;
+    const tgt=e.target.closest('#lockPill'); if(!tgt) return;
+    dragging=true;
+    const p=e.touches?e.touches[0]:e;
+    startX=p.clientX; dx=0;
+    knob.style.transition='none';
+  }
+  function onMove(e) {
+    if(!dragging) return;
+    const p=e.touches?e.touches[0]:e;
+    dx = Math.min(0, Math.max(-MAX, p.clientX-startX));
+    const knob=document.getElementById('lockPillKnob');
+    if(knob) knob.style.transform=`translateX(${dx}px)`;
+    const hint=document.getElementById('lockPillHint');
+    if(hint) hint.style.opacity = String(1 - Math.abs(dx)/MAX);
+    e.preventDefault && e.preventDefault();
+  }
+  function onEnd() {
+    if(!dragging) return;
+    dragging=false;
+    const knob=document.getElementById('lockPillKnob');
+    const hint=document.getElementById('lockPillHint');
+    if(knob) knob.style.transition='transform 0.18s';
+    if(Math.abs(dx) > MAX*0.7) {
+      unlockScreen();
+      if(hint) hint.style.opacity='1';
+    } else {
+      if(knob) knob.style.transform='translateX(0)';
+      if(hint) hint.style.opacity='1';
+    }
+    dx=0;
+  }
+  document.addEventListener('touchstart', onStart, {passive:true, capture:true});
+  document.addEventListener('touchmove', onMove, {passive:false, capture:true});
+  document.addEventListener('touchend', onEnd, true);
+  document.addEventListener('mousedown', onStart, true);
+  document.addEventListener('mousemove', onMove, true);
+  document.addEventListener('mouseup', onEnd, true);
+})();
+// Synkronisera toggle-checkbox vid sidladdning
+setTimeout(()=>{ const cb=document.getElementById('lockEnabledToggle'); if(cb) cb.checked=state.lockEnabled; }, 30);
 
 // ─────────────── I18N (sv ↔ en) ───────────────
 function t(s){ return state.lang==='en' && I18N_EN[s] ? I18N_EN[s] : s; }
