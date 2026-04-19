@@ -833,7 +833,6 @@ function updateTimer() {
     const total=Date.now()-state.sessionStart;
     document.getElementById('sc-total').textContent=msToTotalDisplay(total);
   }
-  speakTotalTimeIfNeeded(Date.now());
   if(state.bestLap) {
     const d=elapsed-state.bestLap;
     const el=document.getElementById('deltaVsBest');
@@ -856,6 +855,7 @@ function recordLap(lapMs) {
   document.getElementById('sc-laps').textContent=state.lapTimes.length;
   document.getElementById('sc-best').textContent=msToDisplay(state.bestLap);
   speakLap(lapMs,lapNum,prevLap,prevBest);
+  speakTotalTimeAtLap(Date.now());
   state.previousLapSplits=completedSplits;
   state.currentLapSplits=[];
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
@@ -1160,13 +1160,18 @@ function saveSettings() {
   document.getElementById('totalCalloutInput').value=state.totalCalloutMinutes.join(',');
   showToast('✓ Inställningar sparade'); switchTab('session');
 }
-function speakTotalTimeIfNeeded(now) {
-  if(!state.sessionStart||state.nextTotalCalloutIndex>=state.totalCalloutMinutes.length) return;
-  const elapsedMinutes=(now-state.sessionStart)/60000;
-  const nextMinute=state.totalCalloutMinutes[state.nextTotalCalloutIndex];
-  if(elapsedMinutes>=nextMinute) {
+function speakTotalTimeAtLap(now) {
+  if(!state.sessionStart||!state.totalCalloutMinutes.length) return;
+  const elapsedMin=(now-state.sessionStart)/60000;
+  let advanced=false;
+  while(state.nextTotalCalloutIndex<state.totalCalloutMinutes.length
+        && elapsedMin>=state.totalCalloutMinutes[state.nextTotalCalloutIndex]) {
     state.nextTotalCalloutIndex++;
-    speak(`${nextMinute} minuter körtid.`);
+    advanced=true;
+  }
+  if(advanced) {
+    const rounded=Math.round(elapsedMin);
+    speak(`${rounded} minuter kört.`);
   }
 }
 
