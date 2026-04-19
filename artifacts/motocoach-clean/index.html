@@ -301,7 +301,7 @@
   <div class="stats-row">
     <div class="stat-cell"><div class="sc-label">Varv</div><div class="sc-val red" id="sc-laps">0</div></div>
     <div class="stat-cell"><div class="sc-label">Bästa</div><div class="sc-val green" id="sc-best">—</div></div>
-    <div class="stat-cell"><div class="sc-label">Snitt</div><div class="sc-val" id="sc-avg">—</div></div>
+    <div class="stat-cell"><div class="sc-label">Total</div><div class="sc-val" id="sc-total">—</div></div>
   </div>
 
   <div class="meta-card">
@@ -458,6 +458,11 @@ const state = {
 function msToDisplay(ms) {
   const m=Math.floor(ms/60000), s=Math.floor((ms%60000)/1000), t=Math.floor((ms%1000)/100);
   return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${t}`;
+}
+function msToTotalDisplay(ms) {
+  const h=Math.floor(ms/3600000), m=Math.floor((ms%3600000)/60000), s=Math.floor((ms%60000)/1000);
+  if(h>0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
 }
 function msToSpeechParts(ms) {
   const totalSec=Math.round(ms/1000);
@@ -824,6 +829,10 @@ function updateTimer() {
   const elapsed=Date.now()-state.lapStart;
   document.getElementById('bigTimer').textContent=msToDisplay(elapsed);
   document.getElementById('bigTimer').className='big-time running';
+  if(state.sessionStart) {
+    const total=Date.now()-state.sessionStart;
+    document.getElementById('sc-total').textContent=msToTotalDisplay(total);
+  }
   speakTotalTimeIfNeeded(Date.now());
   if(state.bestLap) {
     const d=elapsed-state.bestLap;
@@ -846,8 +855,6 @@ function recordLap(lapMs) {
   setTimeout(()=>{ if(state.session) el.className='big-time running'; },1200);
   document.getElementById('sc-laps').textContent=state.lapTimes.length;
   document.getElementById('sc-best').textContent=msToDisplay(state.bestLap);
-  const avg=state.lapTimes.reduce((a,b)=>a+b,0)/state.lapTimes.length;
-  document.getElementById('sc-avg').textContent=msToDisplay(avg);
   speakLap(lapMs,lapNum,prevLap,prevBest);
   state.previousLapSplits=completedSplits;
   state.currentLapSplits=[];
