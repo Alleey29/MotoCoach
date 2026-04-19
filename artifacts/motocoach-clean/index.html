@@ -1951,18 +1951,18 @@ function riderManualLap(id) {
   r.lapTimes.push(lapMs);
   r.lapStart=now;
 
-  // Bygg röst-meddelandet i ordning: varvtid → +/− → varv kvar / MÅLGÅNG
+  // Bygg röst-meddelandet
   const {m,s}=msToSpeechParts(lapMs);
-  const parts=[];
   const prefix=cfg.name?(r.name+', '):'';
-  if(cfg.laptime) parts.push(prefix+(m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`));
+  const lapPart = prefix+(m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`);
+  let deltaPart=null;
   if(cfg.delta && lapNum>1) {
-    if(cfg.cmp==='best' && prevBest!==null) parts.push(diffSpeech(lapMs-prevBest));
-    else if(prevLap!==null) parts.push(diffSpeech(lapMs-prevLap));
+    if(cfg.cmp==='best' && prevBest!==null) deltaPart=diffSpeech(lapMs-prevBest);
+    else if(prevLap!==null) deltaPart=diffSpeech(lapMs-prevLap);
   }
 
   // Extra-varv-kaskad: ledaren leder, övriga matchar på sin nästa passering
-  let roundFinished=false;
+  let roundMsg=null, isFinishLap=false;
   if(coachState.timeUp) {
     let nextRound=null;
     if(r.id===coachState.leaderId) {
@@ -1974,21 +1974,40 @@ function riderManualLap(id) {
       r.lastAnnouncedRound=nextRound;
     }
     if(nextRound!==null) {
-      if(nextRound===0) { parts.push('MÅLGÅNG!'); r.finished=true; roundFinished=true; }
-      else parts.push(`${nextRound} varv kvar.`);
+      if(nextRound===0) { roundMsg='MÅLGÅNG!'; r.finished=true; isFinishLap=true; }
+      else roundMsg=`${nextRound} varv kvar.`;
     }
   }
 
-  // PB & total-callout endast i normal-fas (inte under extra-varv)
-  if(!coachState.timeUp) {
-    if(cfg.pb && isPB && lapNum>1) parts.push('Nytt personbästa!');
-    if(r.sessionStart && cfg.total.length) {
-      const elapsedMin=(Date.now()-r.sessionStart)/60000;
-      let advanced=false;
-      while(r.nextTotalCalloutIndex<cfg.total.length && elapsedMin>=cfg.total[r.nextTotalCalloutIndex]) {
-        r.nextTotalCalloutIndex++; advanced=true;
+  const parts=[];
+  if(isFinishLap) {
+    // Vid målgång: MÅLGÅNG först, sedan sista varvtid, +/-, total körtid
+    parts.push(prefix+'MÅLGÅNG!');
+    if(cfg.laptime) parts.push(lapPart);
+    if(deltaPart) parts.push(deltaPart);
+    if(r.sessionStart) {
+      const totalMin=(Date.now()-r.sessionStart)/60000;
+      const tm=Math.floor(totalMin);
+      const ts=Math.round((totalMin-tm)*60);
+      const totalStr = tm>0 ? `${tm} minuter ${ts} sekunder` : `${ts} sekunder`;
+      parts.push(`Total körtid ${totalStr}.`);
+    }
+  } else {
+    // Normal ordning: varvtid → +/− → varv kvar
+    if(cfg.laptime) parts.push(lapPart);
+    if(deltaPart) parts.push(deltaPart);
+    if(roundMsg) parts.push(roundMsg);
+    // PB & total-callout endast i normal-fas (inte under extra-varv)
+    if(!coachState.timeUp) {
+      if(cfg.pb && isPB && lapNum>1) parts.push('Nytt personbästa!');
+      if(r.sessionStart && cfg.total.length) {
+        const elapsedMin=(Date.now()-r.sessionStart)/60000;
+        let advanced=false;
+        while(r.nextTotalCalloutIndex<cfg.total.length && elapsedMin>=cfg.total[r.nextTotalCalloutIndex]) {
+          r.nextTotalCalloutIndex++; advanced=true;
+        }
+        if(advanced) parts.push(`Totaltid ${Math.round(elapsedMin)} minuter.`);
       }
-      if(advanced) parts.push(`Totaltid ${Math.round(elapsedMin)} minuter.`);
     }
   }
 
