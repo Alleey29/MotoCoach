@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-  :root {
+  :root, [data-theme="light"] {
     --bg: #ffffff;
     --surface: #ffffff;
     --surface-2: #f6f6f7;
@@ -38,6 +38,44 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --font: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     --mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+  }
+  [data-theme="dark"] {
+    --bg: #0b0b0d;
+    --surface: #16161a;
+    --surface-2: #1e1e23;
+    --surface-3: #2a2a30;
+    --border: #2a2a30;
+    --border-strong: #3a3a42;
+    --text: #f5f5f7;
+    --text-2: #c7c7cc;
+    --muted: #8e8e93;
+    --red: #ef4444;
+    --red-dark: #dc2626;
+    --red-soft: #2a1414;
+    --green: #22c55e;
+    --green-soft: #14241a;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+    --shadow: 0 1px 3px rgba(0,0,0,0.4);
+    --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  [data-theme="racing"] {
+    --bg: #0e0e10;
+    --surface: #18181b;
+    --surface-2: #1f1f23;
+    --surface-3: #2b2b30;
+    --border: #2b2b30;
+    --border-strong: #3a3a42;
+    --text: #fafafa;
+    --text-2: #d4d4d8;
+    --muted: #a1a1aa;
+    --red: #ff6a00;
+    --red-dark: #e85d00;
+    --red-soft: #2a1607;
+    --green: #00e676;
+    --green-soft: #0a2417;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
+    --shadow: 0 2px 6px rgba(0,0,0,0.5);
+    --shadow-lg: 0 10px 30px rgba(0,0,0,0.6);
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html, body { margin:0; padding:0; height:100%; background:var(--bg); color:var(--text); font-family:var(--font); -webkit-font-smoothing:antialiased; overscroll-behavior:none; }
@@ -219,6 +257,13 @@
   .calib-cancel { background:transparent; border:1px solid var(--border); color:var(--text-2); padding:10px 20px; border-radius:10px; font-size:12px; font-weight:600; letter-spacing:0.3px; text-transform:uppercase; }
 
   .leaflet-container { font-family:var(--font); }
+
+  /* THEME PICKER */
+  .theme-picker { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .theme-opt { background:var(--surface-2); border:2px solid transparent; border-radius:12px; padding:12px 6px; display:flex; flex-direction:column; align-items:center; gap:8px; transition:all 0.15s; }
+  .theme-opt.active { border-color:var(--red); background:var(--red-soft); }
+  .theme-swatch { width:40px; height:40px; border-radius:50%; box-shadow:0 1px 3px rgba(0,0,0,0.2); }
+  .theme-name { font-size:12px; font-weight:600; color:var(--text); }
 </style>
 </head>
 <body>
@@ -344,6 +389,23 @@
 
 <!-- SETTINGS VIEW -->
 <div class="view" id="view-settings">
+  <div class="settings-section">
+    <div class="settings-title">Tema</div>
+    <div class="theme-picker">
+      <button class="theme-opt" data-theme-opt="light" onclick="setTheme('light')">
+        <div class="theme-swatch" style="background:linear-gradient(135deg,#ffffff 50%,#dc2626 50%);border:1px solid #e5e5e7"></div>
+        <div class="theme-name">Ljus</div>
+      </button>
+      <button class="theme-opt" data-theme-opt="dark" onclick="setTheme('dark')">
+        <div class="theme-swatch" style="background:linear-gradient(135deg,#16161a 50%,#ef4444 50%)"></div>
+        <div class="theme-name">Mörk</div>
+      </button>
+      <button class="theme-opt" data-theme-opt="racing" onclick="setTheme('racing')">
+        <div class="theme-swatch" style="background:linear-gradient(135deg,#18181b 50%,#ff6a00 50%)"></div>
+        <div class="theme-name">Racing</div>
+      </button>
+    </div>
+  </div>
   <div class="settings-section">
     <div class="settings-title">Session</div>
     <div class="field-label">Standardbana</div>
@@ -1026,6 +1088,26 @@ function updateStats() {
     return `<div class="bar-wrap"><div class="bar ${isBest?'is-best':'normal'}" style="height:${100-pct+15}%"></div><div class="bar-num">${i+1}</div></div>`;
   }).join('');
 }
+
+function setTheme(name) {
+  const valid=['light','dark','racing'];
+  if(!valid.includes(name)) name='light';
+  document.documentElement.setAttribute('data-theme', name);
+  try { localStorage.setItem('mc_theme', name); } catch(e){}
+  document.querySelectorAll('.theme-opt').forEach(b=>{
+    b.classList.toggle('active', b.dataset.themeOpt===name);
+  });
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta) {
+    const c=getComputedStyle(document.documentElement).getPropertyValue('--red').trim();
+    if(c) meta.setAttribute('content', c);
+  }
+}
+(function initTheme(){
+  let saved='light';
+  try { saved=localStorage.getItem('mc_theme')||'light'; } catch(e){}
+  setTheme(saved);
+})();
 
 async function requestWakeLock() {
   if('wakeLock' in navigator) try { window._wakeLock=await navigator.wakeLock.request('screen'); } catch(e){}
