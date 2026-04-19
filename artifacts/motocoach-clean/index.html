@@ -649,7 +649,7 @@ function speakLap(lapMs, lapNum, prevLap, prevBest) {
   const {m,s}=msToSpeechParts(lapMs);
   const parts=[];
   if(document.getElementById('v-laptime').checked)
-    parts.push(m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`);
+    parts.push(m>0?`${m} ${s}.`:`${s}.`);
   if(document.getElementById('v-delta').checked) {
     const tgt=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
     if(tgt!==null) parts.push(diffSpeech(lapMs-tgt));
@@ -1973,7 +1973,7 @@ function riderManualLap(id) {
 
   // Bygg röst-meddelandet (inga namn i tränarläget – varje förare hör bara sin egen info)
   const {m,s}=msToSpeechParts(lapMs);
-  const lapPart = m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`;
+  const lapPart = m>0?`${m} ${s}.`:`${s}.`;
   let deltaPart=null;
   if(cfg.delta) {
     if(cfg.target!==null) deltaPart=diffSpeech(lapMs-cfg.target);
