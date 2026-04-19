@@ -295,6 +295,37 @@
 
 <!-- SESSION VIEW -->
 <div class="view active" id="view-session">
+  <div id="sessionConfigTop">
+    <label style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:14px;cursor:pointer">
+      <input type="checkbox" id="useStructuredPass" style="width:18px;height:18px;accent-color:var(--red);cursor:pointer">
+      <span style="font-weight:600;font-size:14px">Ange pass (körtid + extra varv)</span>
+    </label>
+    <div class="meta-card" id="sessionPassCard" style="display:none">
+      <div class="meta-field">
+        <label>Pass-längd (minuter)</label>
+        <input class="meta-input" type="number" id="sessionLengthMin" value="20" min="1" max="180" step="1">
+      </div>
+      <div class="meta-field">
+        <label>+ ANTAL VARV (+2V)</label>
+        <input class="meta-input" type="number" id="sessionExtraLaps" value="2" min="0" max="10" step="1">
+      </div>
+    </div>
+    <div class="meta-card">
+      <div class="meta-field">
+        <label>Sessionsnamn</label>
+        <input class="meta-input" type="text" id="sessionNameTop" placeholder="Träning kväll" maxlength="40">
+      </div>
+      <div class="meta-field">
+        <label>Motorcykel</label>
+        <select class="meta-input" id="bikeSelectTop"></select>
+      </div>
+      <div class="meta-field" style="grid-column:1 / -1;text-align:center">
+        <label>Bana</label>
+        <div class="meta-input" id="trackNameDisplay" style="display:flex;align-items:center;justify-content:center;color:var(--text-2);font-style:italic">Ingen bana laddad</div>
+        <input type="hidden" id="trackNameTop">
+      </div>
+    </div>
+  </div>
   <div class="timer-card">
     <div class="timer-label">Aktuellt varv</div>
     <div class="big-time" id="bigTimer">00:00.0</div>
@@ -316,38 +347,7 @@
   <div id="lapList"><div class="empty-state">Starta en session för att börja mäta</div></div>
 
   <div id="sessionConfig">
-    <label style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin:14px 0;cursor:pointer">
-      <input type="checkbox" id="useStructuredPass" style="width:18px;height:18px;accent-color:var(--red);cursor:pointer">
-      <span style="font-weight:600;font-size:14px">Ange pass (körtid + extra varv)</span>
-    </label>
-    <div class="meta-card" id="sessionPassCard" style="display:none">
-      <div class="meta-field">
-        <label>Pass-längd (minuter)</label>
-        <input class="meta-input" type="number" id="sessionLengthMin" value="20" min="1" max="180" step="1">
-      </div>
-      <div class="meta-field">
-        <label>+ ANTAL VARV (+2V)</label>
-        <input class="meta-input" type="number" id="sessionExtraLaps" value="2" min="0" max="10" step="1">
-      </div>
-    </div>
-
-    <div class="meta-card">
-      <div class="meta-field">
-        <label>Sessionsnamn</label>
-        <input class="meta-input" type="text" id="sessionNameTop" placeholder="Träning kväll" maxlength="40">
-      </div>
-      <div class="meta-field">
-        <label>Motorcykel</label>
-        <select class="meta-input" id="bikeSelectTop"></select>
-      </div>
-      <div class="meta-field" style="grid-column:1 / -1;text-align:center">
-        <label>Bana</label>
-        <div class="meta-input" id="trackNameDisplay" style="display:flex;align-items:center;justify-content:center;color:var(--text-2);font-style:italic">Ingen bana laddad</div>
-        <input type="hidden" id="trackNameTop">
-      </div>
-    </div>
-
-    <div class="line-status">
+    <div class="line-status" style="margin-top:14px">
       <div class="line-dot unset" id="lineDot"></div>
       <div class="line-text" id="lineText">Ingen startlinje – gå till <strong>Karta</strong></div>
     </div>
@@ -1006,6 +1006,7 @@ function startSession() {
   snapshotSessionVoice();
   state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.lapSplits=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
   const cfg=document.getElementById('sessionConfig'); if(cfg) cfg.style.display='none';
+  const cfgTop=document.getElementById('sessionConfigTop'); if(cfgTop) cfgTop.style.display='none';
   state.recordedPath=[]; state.sessionRunStart=Date.now();
   const sel=document.getElementById('bikeSelectTop'); if(sel) state.selectedBikeId=sel.value||state.selectedBikeId||null;
   state.currentLapSplits=[]; state.previousLapSplits=[];
@@ -1079,6 +1080,7 @@ function stopSession() {
   state.session=false; state.waitingForFirstCrossing=false;
   state.sessionRunStart=null;
   const cfg=document.getElementById('sessionConfig'); if(cfg) cfg.style.display='';
+  const cfgTop=document.getElementById('sessionConfigTop'); if(cfgTop) cfgTop.style.display='';
   releaseWakeLock();
   const dbg=document.getElementById('crossDebug'); if(dbg) dbg.style.display='none';
   clearInterval(state.timerInterval);
