@@ -315,9 +315,9 @@ function msToDisplay(ms) {
 }
 
 function msToSpeechParts(ms) {
-  const tenths=Math.floor(ms/100);
-  const m=Math.floor(tenths/600);
-  const s=((tenths%600)/10).toFixed(1);
+  const totalSec=Math.round(ms/1000);
+  const m=Math.floor(totalSec/60);
+  const s=totalSec%60;
   return {m,s};
 }
 
@@ -410,8 +410,8 @@ function speakSequence(parts, pauseMs=700) {
 }
 
 function diffSpeech(ms) {
-  const value=Math.abs(Math.trunc(ms/100)/10).toFixed(1);
-  if(Math.abs(ms)<50) return 'Plus minus 0.0';
+  const value=Math.round(Math.abs(ms)/1000);
+  if(value===0) return 'Plus minus noll';
   return ms<0?`Minus ${value}`:`Plus ${value}`;
 }
 
