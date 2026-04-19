@@ -2097,7 +2097,6 @@ function toggleCoachSession() {
   const cfgTop=document.getElementById('coachConfigTop'); if(cfgTop) cfgTop.style.display='none';
   renderCoachView();
   showToast(`🏁 Tränarpass igång – ${coachState.lengthMin} min + ${coachState.extraLaps} varv`);
-  speak('Tränarsession startad');
 }
 function stopCoachSession() {
   coachState.session=false;
@@ -2163,7 +2162,7 @@ function riderManualLap(id) {
   if(r.finished) { showToast(r.name+' är i mål'); return; }
   const cfg=getCoachVoiceCfg();
   const now=Date.now();
-  // Första passering = "let's go"
+  // Första passering = "START"
   if(r.waiting) {
     r.waiting=false; r.sessionStart=now; r.lapStart=now; r.nextTotalCalloutIndex=0;
     if(!coachState.clockStart) coachState.clockStart=now;
