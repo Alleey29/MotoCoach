@@ -288,7 +288,6 @@
   <button class="tab" onclick="switchTab('map')">Karta</button>
   <button class="tab" onclick="switchTab('coach')">Tränare</button>
   <button class="tab" onclick="switchTab('stats')">Statistik</button>
-  <button class="tab" onclick="switchTab('history')">Historik</button>
   <button class="tab" onclick="switchTab('settings')">Inställn.</button>
 </div>
 
@@ -350,6 +349,14 @@
 
   <div class="lap-section-title">Varvtider</div>
   <div id="lapList"><div class="empty-state">Starta en session för att börja mäta</div></div>
+
+  <details class="settings-section" style="margin-top:14px" ontoggle="if(this.open) renderSessionHistory()">
+    <summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center">📜 Historik – Session<span style="font-size:11px;color:var(--text-2);font-weight:400">öppna ▾</span></summary>
+    <div style="margin-top:10px">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="text-btn-danger" onclick="clearHistoryFiltered(false)">Rensa solo-historik</button></div>
+      <div id="sessionHistoryList"></div>
+    </div>
+  </details>
 </div>
 
 <!-- MAP VIEW -->
@@ -410,19 +417,24 @@
 </div>
 
 <!-- HISTORY VIEW -->
-<div class="view" id="view-history">
-  <div class="view-header">
-    <div class="view-title">Historik</div>
-    <button class="text-btn-danger" onclick="clearHistory()">Rensa</button>
-  </div>
-  <div id="historyList"></div>
-</div>
 
 <!-- COACH VIEW -->
 <div class="view" id="view-coach">
   <div class="timer-card" style="text-align:center">
-    <div class="timer-label">Tränarläge</div>
-    <div style="font-size:14px;color:var(--text-2);margin-top:4px">Hantera upp till 10 förare. Varje förare får sin tid i sin egen hörsnäcka.</div>
+    <div class="timer-label" id="coachClockLabel">PASS-KLOCKA</div>
+    <div class="timer" id="coachClock" style="font-size:64px">--:--</div>
+    <div id="coachClockSub" style="font-size:13px;color:var(--text-2);margin-top:4px">Startar när första föraren passerar</div>
+  </div>
+
+  <div class="meta-card" id="coachLengthCard">
+    <div class="meta-field">
+      <label>Pass-längd (minuter)</label>
+      <input class="meta-input" type="number" id="coachLengthMin" value="20" min="1" max="180" step="1">
+    </div>
+    <div class="meta-field">
+      <label>Extra varv när tiden är ute</label>
+      <input class="meta-input" type="number" id="coachExtraLaps" value="2" min="0" max="10" step="1">
+    </div>
   </div>
 
   <div class="meta-card">
@@ -465,6 +477,14 @@
     <span style="font-size:12px;color:var(--text-2);font-weight:400" id="coachRiderCount">0 / 10</span>
   </div>
   <div id="coachRidersList"><div class="empty-state">Inga förare tillagda – tryck "Lägg till förare"</div></div>
+
+  <details class="settings-section" style="margin-top:14px" ontoggle="if(this.open) renderCoachHistory()">
+    <summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center">📜 Historik – Tränarpass<span style="font-size:11px;color:var(--text-2);font-weight:400">öppna ▾</span></summary>
+    <div style="margin-top:10px">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="text-btn-danger" onclick="clearHistoryFiltered(true)">Rensa tränar-historik</button></div>
+      <div id="coachHistoryList"></div>
+    </div>
+  </details>
 </div>
 
 <!-- SETTINGS VIEW -->
@@ -658,13 +678,14 @@ function flashScreen() {
 
 let mapInitialized=false;
 function switchTab(tab) {
-  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['session','map','coach','stats','history','settings'][i]===tab));
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['session','map','coach','stats','settings'][i]===tab));
   document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
   document.getElementById('view-'+tab).classList.add('active');
   if(tab==='map'&&!mapInitialized) initMap();
   if(tab==='map'&&map) setTimeout(()=>map.invalidateSize(),100);
   if(tab==='stats') updateStats();
-  if(tab==='history') renderHistory();
+  if(tab==='session') { try { renderSessionHistory(); } catch(e){} }
+  if(tab==='coach') { try { renderCoachHistory(); updateCoachClock(); } catch(e){} }
   if(tab==='coach') renderCoachView();
 }
 
@@ -1063,9 +1084,12 @@ function saveSessionToHistory(meta) {
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
 }
 function loadHistory() { try { return JSON.parse(localStorage.getItem('mc_sessions')||'[]'); } catch(e){ return []; } }
-function renderHistory() {
-  const list=document.getElementById('historyList'); if(!list) return;
-  const all=loadHistory().sort((a,b)=>b.ts-a.ts);
+function renderSessionHistory() { renderHistoryInto('sessionHistoryList', s=>!s.coachMode); }
+function renderCoachHistory() { renderHistoryInto('coachHistoryList', s=>!!s.coachMode); }
+function renderHistory() { renderSessionHistory(); renderCoachHistory(); }
+function renderHistoryInto(containerId, filterFn) {
+  const list=document.getElementById(containerId); if(!list) return;
+  const all=loadHistory().filter(filterFn).sort((a,b)=>b.ts-a.ts);
   if(!all.length) { list.innerHTML=`<div class="empty-state">Inga sparade sessioner ännu</div>`; return; }
   list.innerHTML=all.map(s=>{
     const splitsArr=s.lapSplits||[];
@@ -1104,9 +1128,10 @@ function deleteHistoryEntry(id) {
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
   renderHistory();
 }
-function clearHistory() {
-  if(!confirm('Rensa all historik?')) return;
-  try { localStorage.removeItem('mc_sessions'); } catch(e){}
+function clearHistoryFiltered(coach) {
+  if(!confirm(coach?'Rensa all tränar-historik?':'Rensa all solo-historik?')) return;
+  const kept=loadHistory().filter(s=>!!s.coachMode!==coach);
+  try { localStorage.setItem('mc_sessions', JSON.stringify(kept)); } catch(e){}
   renderHistory(); showToast('Historik rensad');
 }
 
@@ -1758,12 +1783,17 @@ loadProfile(); renderProfile();
 
 // ─────────────── TRÄNARLÄGE ───────────────
 const coachState = {
-  riders: [],            // {id, name, earpieceId, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[]}
+  riders: [],            // {id, name, earpieceId, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[], extraLapsRemaining:null, finished:false, nextTotalCalloutIndex:0}
   session: false,
   sessionStart: null,
   trackName: '',
   sessionName: '',
-  timer: null
+  timer: null,
+  // Pass-klocka
+  lengthMin: 20,
+  extraLaps: 2,
+  clockStart: null,      // ms när första föraren passerade
+  timeUp: false          // när minutdelen är slut
 };
 function loadCoachRiders() {
   try { coachState.riders=(JSON.parse(localStorage.getItem('mc_coach_riders')||'[]')).map(r=>({...r, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[]})); }
@@ -1830,19 +1860,24 @@ function toggleCoachSession() {
   coachState.sessionStart=Date.now();
   coachState.trackName=document.getElementById('coachTrackName').value.trim();
   coachState.sessionName=document.getElementById('coachSessionName').value.trim();
+  coachState.lengthMin=Math.max(1,parseInt(document.getElementById('coachLengthMin').value)||20);
+  coachState.extraLaps=Math.max(0,parseInt(document.getElementById('coachExtraLaps').value)||0);
+  coachState.clockStart=null; coachState.timeUp=false;
   coachState.riders.forEach(r=>{
     r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; r.nextTotalCalloutIndex=0;
+    r.extraLapsRemaining=null; r.finished=false;
   });
-  if(!coachState.timer) coachState.timer=setInterval(updateCoachTimers, 100);
+  if(!coachState.timer) coachState.timer=setInterval(updateCoachTimers, 200);
   renderCoachView();
-  showToast('🏁 Tränarsession igång');
+  showToast(`🏁 Tränarpass igång – ${coachState.lengthMin} min + ${coachState.extraLaps} varv`);
   speak('Tränarsession startad');
 }
 function stopCoachSession() {
   coachState.session=false;
   clearInterval(coachState.timer); coachState.timer=null;
   saveCoachSessionToHistory();
-  coachState.riders.forEach(r=>{ r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; });
+  coachState.riders.forEach(r=>{ r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; r.extraLapsRemaining=null; r.finished=false; r.nextTotalCalloutIndex=0; });
+  coachState.clockStart=null; coachState.timeUp=false;
   renderCoachView();
   showToast('Session sparad');
 }
@@ -1905,11 +1940,17 @@ function speakRiderLap(r, lapMs, lapNum, prevLap, prevBest, isPB, cfg) {
 function riderManualLap(id) {
   if(!coachState.session) { showToast('Starta sessionen först'); return; }
   const r=coachState.riders.find(x=>x.id===id); if(!r) return;
+  if(r.finished) { showToast(r.name+' är klar med passet'); return; }
   const cfg=getCoachVoiceCfg();
   const now=Date.now();
   if(r.waiting) {
     r.waiting=false; r.sessionStart=now; r.lapStart=now; r.nextTotalCalloutIndex=0;
-    speak((cfg.name?r.name+', ':'')+'let\'s go!');
+    if(!coachState.clockStart) {
+      coachState.clockStart=now;
+      speak('Klockan startad');
+    } else {
+      speak((cfg.name?r.name+', ':'')+'let\'s go!');
+    }
     renderCoachView();
     return;
   }
@@ -1924,16 +1965,91 @@ function riderManualLap(id) {
   r.lapTimes.push(lapMs);
   r.lapStart=now;
   speakRiderLap(r, lapMs, lapNum, prevLap, prevBest, isPB, cfg);
+  // Hantera extra-varv-fas
+  if(coachState.timeUp && r.extraLapsRemaining!=null) {
+    r.extraLapsRemaining--;
+    if(r.extraLapsRemaining<=0) {
+      r.finished=true;
+      setTimeout(()=>speak((cfg.name?r.name+', ':'')+'klart!'), 1200);
+    } else {
+      const left=r.extraLapsRemaining;
+      setTimeout(()=>speak((cfg.name?r.name+', ':'')+left+(left===1?' varv kvar':' varv kvar')), 1200);
+    }
+  }
   renderCoachView();
+  // Kolla om alla aktiva förare är klara
+  if(coachState.timeUp) {
+    const active=coachState.riders.filter(x=>!x.waiting);
+    if(active.length && active.every(x=>x.finished)) {
+      setTimeout(()=>{
+        if(coachState.session) {
+          speak('Passet är slut. Sparar.');
+          stopCoachSession();
+        }
+      }, 1800);
+    }
+  }
 }
 function updateCoachTimers() {
   if(!coachState.session) return;
   coachState.riders.forEach(r=>{
     const el=document.getElementById('riderTimer-'+r.id);
     if(!el) return;
+    if(r.finished) { el.textContent='klar ✓'; return; }
     if(r.waiting) { el.textContent='väntar'; return; }
     if(r.lapStart) el.textContent=msToDisplay(Date.now()-r.lapStart);
   });
+  updateCoachClock();
+}
+function updateCoachClock() {
+  const clockEl=document.getElementById('coachClock');
+  const labelEl=document.getElementById('coachClockLabel');
+  const subEl=document.getElementById('coachClockSub');
+  if(!clockEl) return;
+  if(!coachState.session) {
+    clockEl.textContent='--:--';
+    labelEl.textContent='PASS-KLOCKA';
+    subEl.textContent='Startar när första föraren passerar';
+    return;
+  }
+  if(!coachState.clockStart) {
+    const min=coachState.lengthMin, ex=coachState.extraLaps;
+    clockEl.textContent=String(min).padStart(2,'0')+':00';
+    labelEl.textContent='VÄNTAR PÅ START';
+    subEl.textContent=`Pass: ${min} min + ${ex} varv`;
+    return;
+  }
+  const elapsed=Date.now()-coachState.clockStart;
+  const totalMs=coachState.lengthMin*60000;
+  if(!coachState.timeUp && elapsed>=totalMs) {
+    coachState.timeUp=true;
+    coachState.riders.forEach(r=>{
+      if(!r.waiting && !r.finished) {
+        if(coachState.extraLaps>0) r.extraLapsRemaining=coachState.extraLaps;
+        else r.finished=true;
+      }
+    });
+    speak(`Tiden är ute. ${coachState.extraLaps} varv kvar.`);
+    // Om alla förare hade 0 extra varv är passet redan slut
+    if(coachState.extraLaps===0) {
+      setTimeout(()=>{ if(coachState.session) stopCoachSession(); }, 1500);
+      return;
+    }
+  }
+  if(!coachState.timeUp) {
+    const left=Math.max(0,totalMs-elapsed);
+    const m=Math.floor(left/60000), s=Math.floor((left%60000)/1000);
+    clockEl.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+    labelEl.textContent='TID KVAR';
+    subEl.textContent=`Sedan ${coachState.extraLaps} extra varv`;
+  } else {
+    const active=coachState.riders.filter(r=>!r.waiting);
+    const remTotal=active.reduce((acc,r)=>acc+(r.finished?0:(r.extraLapsRemaining||0)),0);
+    clockEl.textContent=remTotal+' varv';
+    labelEl.textContent='SISTA VARVEN';
+    const breakdown=active.map(r=>r.finished?`${r.name}: ✓`:`${r.name}: ${r.extraLapsRemaining||0}`).join(' · ');
+    subEl.textContent=breakdown||'–';
+  }
 }
 function renderCoachView() {
   const list=document.getElementById('coachRidersList');
