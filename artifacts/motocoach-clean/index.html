@@ -529,11 +529,26 @@
     <div class="settings-title">Språk</div>
     <div class="theme-picker" style="grid-template-columns:1fr 1fr">
       <button class="theme-opt" data-lang-opt="sv" onclick="setLanguage('sv')" data-no-i18n>
-        <div class="theme-swatch" style="background:linear-gradient(180deg,#006aa7 50%,#fecc00 50%)"></div>
+        <div class="theme-swatch" style="overflow:hidden;border:1px solid var(--border);padding:0">
+          <svg viewBox="0 0 16 10" preserveAspectRatio="none" style="width:100%;height:100%;display:block">
+            <rect width="16" height="10" fill="#006aa7"/>
+            <rect x="5" y="0" width="2" height="10" fill="#fecc00"/>
+            <rect x="0" y="4" width="16" height="2" fill="#fecc00"/>
+          </svg>
+        </div>
         <div class="theme-name">Svenska</div>
       </button>
       <button class="theme-opt" data-lang-opt="en" onclick="setLanguage('en')" data-no-i18n>
-        <div class="theme-swatch" style="background:linear-gradient(180deg,#012169 33%,#fff 33% 66%,#c8102e 66%)"></div>
+        <div class="theme-swatch" style="overflow:hidden;border:1px solid var(--border);padding:0">
+          <svg viewBox="0 0 60 30" preserveAspectRatio="none" style="width:100%;height:100%;display:block">
+            <rect width="60" height="30" fill="#012169"/>
+            <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/>
+            <path d="M0,0 L60,30" stroke="#C8102E" stroke-width="4"/>
+            <path d="M60,0 L0,30" stroke="#C8102E" stroke-width="4"/>
+            <path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/>
+            <path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/>
+          </svg>
+        </div>
         <div class="theme-name">English</div>
       </button>
     </div>
@@ -1864,27 +1879,27 @@ function bikeServiceStatus(b) {
 }
 function statusBadge(due, current) {
   const diff=due-current;
-  let bg='#16a34a', txt='#fff', label='om '+diff.toFixed(1)+'h';
-  if(diff<=0) { bg='#dc2626'; label='NU ('+Math.abs(diff).toFixed(1)+'h över)'; }
-  else if(diff<=1) { bg='#f59e0b'; label='snart ('+diff.toFixed(1)+'h)'; }
+  let bg='#16a34a', txt='#fff', label=t('om')+' '+diff.toFixed(1)+'h';
+  if(diff<=0) { bg='#dc2626'; label=t('NU')+' ('+Math.abs(diff).toFixed(1)+'h '+t('över')+')'; }
+  else if(diff<=1) { bg='#f59e0b'; label=t('snart')+' ('+diff.toFixed(1)+'h)'; }
   return `<span style="background:${bg};color:${txt};padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600">${label}</span>`;
 }
 function renderServiceLog(b) {
   const s=ensureService(b);
   const log=s.log.slice().sort((a,b)=>b.hours-a.hours);
-  if(!log.length) return '<div style="color:var(--text-2);font-size:12px;padding:6px 0">Inga noteringar ännu</div>';
+  if(!log.length) return `<div style="color:var(--text-2);font-size:12px;padding:6px 0">${t('Inga noteringar ännu')}</div>`;
   return log.map(e=>{
-    const label=e.type==='oil'?'🛢️ Oljebyte':e.type==='oilfilter'?'🔧 Oljefilterbyte':'📝 '+(e.label||'Notering');
-    const date=e.date?new Date(e.date).toLocaleDateString('sv-SE'):'';
+    const label=e.type==='oil'?'🛢️ '+t('Oljebyte'):e.type==='oilfilter'?'🔧 '+t('Oljefilterbyte'):'📝 '+(e.label||t('Notering'));
+    const date=e.date?new Date(e.date).toLocaleDateString(state.lang==='en'?'en-GB':'sv-SE'):'';
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--border);font-size:12px">
-      <div><div style="font-weight:600">${label}</div><div style="color:var(--text-2)">${date} · vid ${e.hours.toFixed(1)}h${e.note?' · '+escapeHtml(e.note):''}</div></div>
+      <div><div style="font-weight:600">${label}</div><div style="color:var(--text-2)">${date} · ${t('vid')} ${e.hours.toFixed(1)}h${e.note?' · '+escapeHtml(e.note):''}</div></div>
       <button class="text-btn-danger" style="padding:2px 6px;font-size:11px" onclick="deleteServiceEntry('${b.id}','${e.id}')">✕</button>
     </div>`;
   }).join('');
 }
 function renderBikesList() {
   const box=document.getElementById('bikesList'); if(!box) return;
-  if(!state.profile.bikes.length) { box.innerHTML='<div class="empty-state" style="padding:14px;text-align:center;color:var(--text-2);font-size:13px">Inga motorcyklar tillagda</div>'; return; }
+  if(!state.profile.bikes.length) { box.innerHTML=`<div class="empty-state" style="padding:14px;text-align:center;color:var(--text-2);font-size:13px">${t('Inga motorcyklar tillagda')}</div>`; return; }
   box.innerHTML=state.profile.bikes.map(b=>{
     const s=ensureService(b);
     const cur=b.hours||0;
@@ -1894,36 +1909,36 @@ function renderBikesList() {
     <div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-2)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
         <div style="font-weight:600">${escapeHtml(b.name)}</div>
-        <button class="text-btn-danger" onclick="deleteBike('${b.id}')" style="padding:2px 8px">Ta bort</button>
+        <button class="text-btn-danger" onclick="deleteBike('${b.id}')" style="padding:2px 8px">${t('Ta bort')}</button>
       </div>
       <div style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text-2);margin-bottom:8px">
-        <span>Timmar:</span>
+        <span>${t('Timmar:')}</span>
         <input type="number" step="0.1" min="0" value="${cur.toFixed(1)}" onchange="updateBikeHours('${b.id}', this.value)" style="flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)">
-        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px" onclick="renameBike('${b.id}')">Byt namn</button>
+        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px" onclick="renameBike('${b.id}')">${t('Byt namn')}</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;margin-bottom:8px">
-        <div style="display:flex;justify-content:space-between;align-items:center"><span>🛢️ Nästa oljebyte vid ${st.nextOil.toFixed(1)}h</span>${statusBadge(st.nextOil,cur)}</div>
-        <div style="display:flex;justify-content:space-between;align-items:center"><span>🔧 Nästa oljefilter vid ${st.nextFilter.toFixed(1)}h</span>${statusBadge(st.nextFilter,cur)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span>🛢️ ${t('Nästa oljebyte vid')} ${st.nextOil.toFixed(1)}h</span>${statusBadge(st.nextOil,cur)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span>🔧 ${t('Nästa oljefilter vid')} ${st.nextFilter.toFixed(1)}h</span>${statusBadge(st.nextFilter,cur)}</div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','oil')">+ Oljebyte</button>
-        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','oilfilter')">+ Oljefilter</button>
-        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','other')">+ Övrigt</button>
-        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px" onclick="toggleServiceBook('${b.id}')">${open?'Stäng':'📖 Servicebok'}</button>
+        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','oil')">+ ${t('Oljebyte')}</button>
+        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','oilfilter')">+ ${t('Oljefilter')}</button>
+        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px;flex:1" onclick="logService('${b.id}','other')">+ ${t('Övrigt')}</button>
+        <button class="map-btn map-btn-secondary" style="padding:6px 10px;font-size:12px" onclick="toggleServiceBook('${b.id}')">${open?t('Stäng'):'📖 '+t('Servicebok')}</button>
       </div>
       ${open?`
       <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
         <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;margin-bottom:8px">
           <label style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <span>Ny hoj (första oljebyte vid 5h)</span>
+            <span>${t('Ny hoj (första oljebyte vid 5h)')}</span>
             <input type="checkbox" ${s.isNew?'checked':''} onchange="setBikeNew('${b.id}',this.checked)">
           </label>
           <label style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <span>Oljebyte intervall (h)</span>
+            <span>${t('Oljebyte intervall (h)')}</span>
             <input type="number" step="0.5" min="1" value="${s.oilInterval}" onchange="setOilInterval('${b.id}',this.value)" style="width:80px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)">
           </label>
         </div>
-        <div style="font-weight:600;font-size:12px;margin-bottom:4px">Logg</div>
+        <div style="font-weight:600;font-size:12px;margin-bottom:4px">${t('Logg')}</div>
         ${renderServiceLog(b)}
       </div>`:''}
     </div>`;
@@ -2423,7 +2438,16 @@ document.addEventListener('touchstart', function unlock() {
 },{once:true});
 
 // ─────────────── I18N (sv ↔ en) ───────────────
+function t(s){ return state.lang==='en' && I18N_EN[s] ? I18N_EN[s] : s; }
 const I18N_EN = {
+  // Profile / bikes (dynamic via t())
+  'Ta bort':'Remove','Byt namn':'Rename','Timmar:':'Hours:','Servicebok':'Service log','Stäng':'Close',
+  'Inga motorcyklar tillagda':'No motorcycles added','Inga noteringar ännu':'No entries yet',
+  'Nästa oljebyte vid':'Next oil change at','Nästa oljefilter vid':'Next oil filter at',
+  'Oljebyte':'Oil change','Oljefilter':'Oil filter','Övrigt':'Other','Oljefilterbyte':'Oil filter change','Notering':'Note','vid':'at',
+  'Ny hoj (första oljebyte vid 5h)':'New bike (first oil change at 5h)','Oljebyte intervall (h)':'Oil change interval (h)','Logg':'Log',
+  'om':'in','NU':'NOW','över':'overdue','snart':'soon',
+  'Ditt namn':'Your name',
   // Tabs
   'Session':'Session','Karta':'Map','Tränare':'Coach','Historik':'History','Profil':'Profile','Inställn.':'Profile',
   // Settings labels
@@ -2514,6 +2538,11 @@ function setLanguage(lang) {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-lang-opt]').forEach(b=>b.classList.toggle('active', b.dataset.langOpt===lang));
   _walkI18n(document.body, lang);
+  try { renderBikesList && renderBikesList(); } catch(e){}
+  try { renderLapList && renderLapList(); } catch(e){}
+  try { renderHistoryList && renderHistoryList(); } catch(e){}
+  try { renderRiders && renderRiders(); } catch(e){}
+  try { renderTrackPresets && renderTrackPresets(); } catch(e){}
 }
 const _i18nObs = new MutationObserver(muts=>{
   if(state.lang==='sv') return;
