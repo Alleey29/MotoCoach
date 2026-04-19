@@ -530,6 +530,13 @@ function speakLap(lapMs, lapNum, prevLap, prevBest) {
     if(state.comparisonMode==='best'&&prevBest!==null) parts.push(diffSpeech(lapMs-prevBest));
     else if(prevLap!==null) parts.push(diffSpeech(lapMs-prevLap));
   }
+  if(state.sessionStart) {
+    const total=Date.now()-state.sessionStart;
+    const tp=msToSpeechParts(total);
+    if(tp.m>0&&tp.s>0) parts.push(`Totalt ${tp.m} och ${tp.s}.`);
+    else if(tp.m>0) parts.push(`Totalt ${tp.m} minuter.`);
+    else parts.push(`Totalt ${tp.s} sekunder.`);
+  }
   speakSequence(parts,700);
 }
 function showToast(msg,duration=2500) {
