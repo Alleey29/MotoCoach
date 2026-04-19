@@ -335,6 +335,19 @@
     <span id="crossDebugText">–</span>
   </div>
 
+  <details class="settings-section" style="margin-bottom:14px">
+    <summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center">🎧 Röstcoach<span style="font-size:11px;color:var(--text-2);font-weight:400">justera ▾</span></summary>
+    <div style="margin-top:10px">
+      <div class="toggle-row"><div><div class="toggle-label">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="v-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="v-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+      <div class="field-label">Jämför mot</div>
+      <select class="field-input" id="comparisonModeInput"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option></select>
+      <div class="toggle-row"><div><div class="toggle-label">Nytt personbästa</div><div class="toggle-sub">Fira när du slår rekordet</div></div><label class="toggle"><input type="checkbox" id="v-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+      <div class="field-label">Säg total körtid efter minuter</div>
+      <input class="field-input" type="text" id="totalCalloutInput" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
+    </div>
+  </details>
+
   <div class="lap-section-title">Varvtider</div>
   <div id="lapList"><div class="empty-state">Starta en session för att börja mäta</div></div>
 </div>
@@ -433,6 +446,20 @@
     <div class="line-text" id="coachLineText">Använder samma startlinje som Karta-fliken</div>
   </div>
 
+  <details class="settings-section" style="margin-bottom:14px">
+    <summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center">🎧 Röstcoach (per förare)<span style="font-size:11px;color:var(--text-2);font-weight:400">justera ▾</span></summary>
+    <div style="margin-top:10px">
+      <div class="toggle-row"><div><div class="toggle-label">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="cv-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+      <div class="toggle-row"><div><div class="toggle-label">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="cv-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+      <div class="field-label">Jämför mot</div>
+      <select class="field-input" id="cv-comparisonMode"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option></select>
+      <div class="toggle-row"><div><div class="toggle-label">Nytt personbästa</div><div class="toggle-sub">Fira när föraren slår rekordet</div></div><label class="toggle"><input type="checkbox" id="cv-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+      <div class="field-label">Säg total körtid efter minuter</div>
+      <input class="field-input" type="text" id="cv-totalCallout" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
+      <div class="toggle-row"><div><div class="toggle-label">Säg förarens namn först</div><div class="toggle-sub">"Jett L, varv 3, ..."</div></div><label class="toggle"><input type="checkbox" id="cv-name" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+    </div>
+  </details>
+
   <div class="lap-section-title" style="display:flex;justify-content:space-between;align-items:center">
     <span>Förare</span>
     <span style="font-size:12px;color:var(--text-2);font-weight:400" id="coachRiderCount">0 / 10</span>
@@ -472,24 +499,8 @@
     <button class="btn btn-secondary" style="width:100%" onclick="addBikePrompt()">+ Lägg till motorcykel</button>
   </div>
   <div class="settings-section">
-    <div class="settings-title">Session</div>
-    <div class="field-label">Standardbana</div>
-    <input class="field-input" type="text" id="trackNameInput" placeholder="Ex: Huskvarna MX">
-    <div class="field-label">Säg total körtid efter minuter</div>
-    <input class="field-input" type="text" id="totalCalloutInput" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
+    <div style="font-size:12px;color:var(--text-2);line-height:1.5">Röstcoach- och callout-inställningar finns nu på respektive flik (Session och Tränare) så de hör till passet.</div>
   </div>
-  <div class="settings-section">
-    <div class="settings-title">Röstcoach</div>
-    <div class="toggle-row"><div><div class="toggle-label">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="v-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
-    <div class="toggle-row"><div><div class="toggle-label">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="v-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
-    <div class="field-label">Jämför mot</div>
-    <select class="field-input" id="comparisonModeInput">
-      <option value="previous">Föregående varv</option>
-      <option value="best">Snabbaste varv</option>
-    </select>
-    <div class="toggle-row"><div><div class="toggle-label">Nytt personbästa</div><div class="toggle-sub">Fira när du slår rekordet</div></div><label class="toggle"><input type="checkbox" id="v-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
-  </div>
-  <button class="btn btn-start" style="width:100%;" onclick="saveSettings()">Spara & stäng</button>
 </div>
 
 <div id="toast"></div>
@@ -927,6 +938,7 @@ function startSession() {
     if(!state.profile.bikes.length) { showToast('Lägg till en motorcykel i Inställn. först'); switchTab('settings'); return; }
     showToast('Välj motorcykel först'); bikeEl?.focus(); return;
   }
+  snapshotSessionVoice();
   state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.lapSplits=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
   state.recordedPath=[]; state.sessionRunStart=Date.now();
   const sel=document.getElementById('bikeSelectTop'); if(sel) state.selectedBikeId=sel.value||state.selectedBikeId||null;
@@ -1461,13 +1473,50 @@ function centerOnMe() {
   map.setView([state.lastPos.coords.latitude,state.lastPos.coords.longitude],18);
 }
 
-function saveSettings() {
-  state.trackName=document.getElementById('trackNameInput').value;
-  state.comparisonMode=document.getElementById('comparisonModeInput').value;
-  state.totalCalloutMinutes=parseTotalCalloutMinutes(document.getElementById('totalCalloutInput').value);
-  document.getElementById('totalCalloutInput').value=state.totalCalloutMinutes.join(',');
-  showToast('✓ Inställningar sparade'); switchTab('session');
+function saveSettings() { showToast('✓ Sparat'); switchTab('session'); }
+function snapshotSessionVoice() {
+  state.comparisonMode=document.getElementById('comparisonModeInput')?.value||'previous';
+  state.totalCalloutMinutes=parseTotalCalloutMinutes(document.getElementById('totalCalloutInput')?.value||'');
 }
+function loadSessionVoice() {
+  let v={}; try { v=JSON.parse(localStorage.getItem('mc_voice_session')||'{}'); } catch(e){}
+  const set=(id,prop,def)=>{ const el=document.getElementById(id); if(!el) return; if(el.type==='checkbox') el.checked=v[prop]!==undefined?!!v[prop]:def; else el.value=v[prop]!==undefined?v[prop]:def; };
+  set('v-laptime','laptime',true); set('v-delta','delta',true); set('v-pb','pb',true);
+  set('comparisonModeInput','cmp','previous'); set('totalCalloutInput','total','10,15,20,25');
+}
+function saveSessionVoice() {
+  const v={
+    laptime:document.getElementById('v-laptime')?.checked,
+    delta:document.getElementById('v-delta')?.checked,
+    pb:document.getElementById('v-pb')?.checked,
+    cmp:document.getElementById('comparisonModeInput')?.value,
+    total:document.getElementById('totalCalloutInput')?.value
+  };
+  try { localStorage.setItem('mc_voice_session', JSON.stringify(v)); } catch(e){}
+}
+function loadCoachVoice() {
+  let v={}; try { v=JSON.parse(localStorage.getItem('mc_voice_coach')||'{}'); } catch(e){}
+  const set=(id,prop,def)=>{ const el=document.getElementById(id); if(!el) return; if(el.type==='checkbox') el.checked=v[prop]!==undefined?!!v[prop]:def; else el.value=v[prop]!==undefined?v[prop]:def; };
+  set('cv-laptime','laptime',true); set('cv-delta','delta',true); set('cv-pb','pb',true); set('cv-name','name',true);
+  set('cv-comparisonMode','cmp','previous'); set('cv-totalCallout','total','10,15,20,25');
+}
+function saveCoachVoice() {
+  const v={
+    laptime:document.getElementById('cv-laptime')?.checked,
+    delta:document.getElementById('cv-delta')?.checked,
+    pb:document.getElementById('cv-pb')?.checked,
+    name:document.getElementById('cv-name')?.checked,
+    cmp:document.getElementById('cv-comparisonMode')?.value,
+    total:document.getElementById('cv-totalCallout')?.value
+  };
+  try { localStorage.setItem('mc_voice_coach', JSON.stringify(v)); } catch(e){}
+}
+document.addEventListener('change', e=>{
+  if(!e.target||!e.target.id) return;
+  if(['v-laptime','v-delta','v-pb','comparisonModeInput','totalCalloutInput'].includes(e.target.id)) saveSessionVoice();
+  if(['cv-laptime','cv-delta','cv-pb','cv-name','cv-comparisonMode','cv-totalCallout'].includes(e.target.id)) saveCoachVoice();
+});
+setTimeout(()=>{ loadSessionVoice(); loadCoachVoice(); },10);
 function getTotalCalloutPhrase(now) {
   if(!state.sessionStart||!state.totalCalloutMinutes.length) return null;
   const elapsedMin=(now-state.sessionStart)/60000;
@@ -1782,7 +1831,7 @@ function toggleCoachSession() {
   coachState.trackName=document.getElementById('coachTrackName').value.trim();
   coachState.sessionName=document.getElementById('coachSessionName').value.trim();
   coachState.riders.forEach(r=>{
-    r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[];
+    r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; r.nextTotalCalloutIndex=0;
   });
   if(!coachState.timer) coachState.timer=setInterval(updateCoachTimers, 100);
   renderCoachView();
@@ -1822,31 +1871,60 @@ function saveCoachSessionToHistory() {
   });
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
 }
+function getCoachVoiceCfg() {
+  return {
+    laptime:document.getElementById('cv-laptime')?.checked!==false,
+    delta:document.getElementById('cv-delta')?.checked!==false,
+    pb:document.getElementById('cv-pb')?.checked!==false,
+    name:document.getElementById('cv-name')?.checked!==false,
+    cmp:document.getElementById('cv-comparisonMode')?.value||'previous',
+    total:parseTotalCalloutMinutes(document.getElementById('cv-totalCallout')?.value||'')
+  };
+}
+function speakRiderLap(r, lapMs, lapNum, prevLap, prevBest, isPB, cfg) {
+  const {m,s}=msToSpeechParts(lapMs);
+  const parts=[];
+  const prefix=cfg.name?(r.name+', '):'';
+  if(cfg.laptime) parts.push(prefix+(m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`));
+  if(cfg.delta && lapNum>1) {
+    if(cfg.cmp==='best' && prevBest!==null) parts.push(diffSpeech(lapMs-prevBest));
+    else if(prevLap!==null) parts.push(diffSpeech(lapMs-prevLap));
+  }
+  if(cfg.pb && isPB && lapNum>1) parts.push('Nytt personbästa!');
+  // total callout per rider
+  if(r.sessionStart && cfg.total.length) {
+    const elapsedMin=(Date.now()-r.sessionStart)/60000;
+    let advanced=false;
+    while(r.nextTotalCalloutIndex<cfg.total.length && elapsedMin>=cfg.total[r.nextTotalCalloutIndex]) {
+      r.nextTotalCalloutIndex++; advanced=true;
+    }
+    if(advanced) parts.push(`Totaltid ${Math.round(elapsedMin)} minuter.`);
+  }
+  if(parts.length) speakSequence(parts,700);
+}
 function riderManualLap(id) {
   if(!coachState.session) { showToast('Starta sessionen först'); return; }
   const r=coachState.riders.find(x=>x.id===id); if(!r) return;
+  const cfg=getCoachVoiceCfg();
   const now=Date.now();
   if(r.waiting) {
-    r.waiting=false; r.sessionStart=now; r.lapStart=now;
-    speak(r.name+', let\'s go!');
+    r.waiting=false; r.sessionStart=now; r.lapStart=now; r.nextTotalCalloutIndex=0;
+    speak((cfg.name?r.name+', ':'')+'let\'s go!');
     renderCoachView();
     return;
   }
   if(!r.lapStart) return;
   const lapMs=now-r.lapStart;
   if(lapMs<3000) { showToast('För snabbt – minst 3s'); return; }
-  r.lapStart=now;
+  const lapNum=r.lapTimes.length+1;
+  const prevLap=r.lapTimes.length?r.lapTimes[r.lapTimes.length-1]:null;
+  const prevBest=r.bestLap;
   const isPB=!r.bestLap||lapMs<r.bestLap;
   if(isPB) r.bestLap=lapMs;
   r.lapTimes.push(lapMs);
-  speak(r.name+', '+msToSpeech(lapMs));
+  r.lapStart=now;
+  speakRiderLap(r, lapMs, lapNum, prevLap, prevBest, isPB, cfg);
   renderCoachView();
-}
-function msToSpeech(ms) {
-  const totalSec=ms/1000;
-  const m=Math.floor(totalSec/60);
-  const s=(totalSec-m*60).toFixed(1).replace('.',',');
-  return (m?m+' minut '+s:s)+' sekunder';
 }
 function updateCoachTimers() {
   if(!coachState.session) return;
