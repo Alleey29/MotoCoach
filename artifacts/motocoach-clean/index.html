@@ -896,6 +896,21 @@ function stopSession() {
   saveSessionToHistory(meta);
   showToast(`Session sparad – ${state.lapTimes.length} varv`);
   updateStats();
+  resetSessionView();
+}
+function resetSessionView() {
+  state.lapTimes=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null;
+  state.currentLapSplits=[]; state.previousLapSplits=[]; state.recordedPath=[];
+  state.nextTotalCalloutIndex=0;
+  state.startLine.lastSide=null; state.startLine.lastCrossTime=0; state.startLine.lastDist=null;
+  state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; l.lastDist=null; });
+  const t=document.getElementById('bigTimer'); if(t){ t.textContent='00:00.0'; t.className='big-time'; }
+  const d=document.getElementById('deltaVsBest'); if(d) d.textContent='— vs bästa';
+  const l=document.getElementById('sc-laps'); if(l) l.textContent='0';
+  const b=document.getElementById('sc-best'); if(b) b.textContent='—';
+  const tot=document.getElementById('sc-total'); if(tot) tot.textContent='—';
+  const list=document.getElementById('lapList'); if(list) list.innerHTML='';
+  const ses=document.getElementById('sessionNameTop'); if(ses) ses.value='';
 }
 
 function saveSessionToHistory(meta) {
