@@ -307,7 +307,11 @@
     <div class="stat-cell"><div class="sc-label">Total</div><div class="sc-val" id="sc-total">—</div></div>
   </div>
 
-  <div class="meta-card">
+  <label style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:14px;cursor:pointer">
+    <input type="checkbox" id="useStructuredPass" style="width:18px;height:18px;accent-color:var(--red);cursor:pointer">
+    <span style="font-weight:600;font-size:14px">Ange pass (körtid + extra varv)</span>
+  </label>
+  <div class="meta-card" id="sessionPassCard" style="display:none">
     <div class="meta-field">
       <label>Pass-längd (minuter)</label>
       <input class="meta-input" type="number" id="sessionLengthMin" value="20" min="1" max="180" step="1">
@@ -656,21 +660,39 @@ function diffSpeech(ms) {
   if(v===0) return 'Plus minus noll';
   return ms<0?`Minus ${v}`:`Plus ${v}`;
 }
-function speakLap(lapMs, lapNum, prevLap, prevBest) {
+function speakLap(lapMs, lapNum, prevLap, prevBest, opts) {
+  opts=opts||{};
   const {m,s}=msToSpeechParts(lapMs);
-  const parts=[];
-  if(document.getElementById('v-laptime').checked)
-    parts.push(m>0?`${m} ${s}.`:`${s}.`);
+  const lapPart = m>0?`${m} ${s}.`:`${s}.`;
+  let deltaPart=null;
   if(document.getElementById('v-delta').checked) {
     const tgt=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
-    if(tgt!==null) parts.push(diffSpeech(lapMs-tgt));
+    if(tgt!==null) deltaPart=diffSpeech(lapMs-tgt);
     else if(lapNum>1) {
-      if(state.comparisonMode==='best'&&prevBest!==null) parts.push(diffSpeech(lapMs-prevBest));
-      else if(prevLap!==null) parts.push(diffSpeech(lapMs-prevLap));
+      if(state.comparisonMode==='best'&&prevBest!==null) deltaPart=diffSpeech(lapMs-prevBest);
+      else if(prevLap!==null) deltaPart=diffSpeech(lapMs-prevLap);
     }
   }
-  const totalPhrase=getTotalCalloutPhrase(Date.now());
-  if(totalPhrase) parts.push(totalPhrase);
+  const parts=[];
+  if(opts.isFinishLap) {
+    // Målgång: MÅLGÅNG → varvtid → +/− → total körtid
+    parts.push('MÅLGÅNG!');
+    if(document.getElementById('v-laptime').checked) parts.push(lapPart);
+    if(deltaPart) parts.push(deltaPart);
+    if(state.sessionStart) {
+      const totalSec=Math.round((Date.now()-state.sessionStart)/1000);
+      const tm=Math.floor(totalSec/60), ts=totalSec%60;
+      parts.push(`Total körtid ${tm>0?(ts>0?`${tm} minuter ${ts} sekunder`:`${tm} minuter`):`${ts} sekunder`}.`);
+    }
+  } else {
+    if(document.getElementById('v-laptime').checked) parts.push(lapPart);
+    if(deltaPart) parts.push(deltaPart);
+    if(opts.roundMsg) parts.push(opts.roundMsg);
+    else {
+      const totalPhrase=getTotalCalloutPhrase(Date.now());
+      if(totalPhrase) parts.push(totalPhrase);
+    }
+  }
   speakSequence(parts,700);
 }
 function getTotalCalloutPhrase(now) {
@@ -1018,7 +1040,16 @@ function startActiveTiming(now=Date.now()) {
   state.startLine.lastCrossTime=now;
   state.currentLapSplits=[];
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
+  // Pass-läge: nollställ timeUp-state vid start
+  state.passTimeUp=false; state.passLapsRemaining=null; state.passFinished=false;
   speak('Leeets goo!'); showToast('✓ Tidtagning startad');
+}
+function isPassMode() { return !!document.getElementById('useStructuredPass')?.checked; }
+function getPassConfig() {
+  return {
+    lengthMin: Math.max(1, parseInt(document.getElementById('sessionLengthMin')?.value)||20),
+    extraLaps: Math.max(0, parseInt(document.getElementById('sessionExtraLaps')?.value)||0)
+  };
 }
 function ensureSessionMeta() {
   const trackEl=document.getElementById('trackNameTop');
@@ -1068,6 +1099,7 @@ function stopSession() {
 }
 function resetSessionView() {
   state.lapTimes=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null;
+  state.passTimeUp=false; state.passLapsRemaining=null; state.passFinished=false;
   state.currentLapSplits=[]; state.previousLapSplits=[]; state.recordedPath=[];
   state.nextTotalCalloutIndex=0;
   state.startLine.lastSide=null; state.startLine.lastCrossTime=0; state.startLine.lastDist=null;
@@ -1162,12 +1194,37 @@ function updateTimer() {
     }
     return;
   }
+  if(state.passFinished) {
+    document.getElementById('bigTimer').textContent='KLART';
+    document.getElementById('bigTimer').className='big-time';
+    document.getElementById('deltaVsBest').textContent='passet är slut – tryck Avsluta';
+    return;
+  }
   const elapsed=Date.now()-state.lapStart;
   document.getElementById('bigTimer').textContent=msToDisplay(elapsed);
   document.getElementById('bigTimer').className='big-time running';
   if(state.sessionStart) {
     const total=Date.now()-state.sessionStart;
     document.getElementById('sc-total').textContent=msToTotalDisplay(total);
+  }
+  // Pass-läge: visa nedräkning eller varv-kvar i delta-raden
+  if(isPassMode() && state.sessionStart) {
+    const cfg=getPassConfig();
+    const totalElapsed=Date.now()-state.sessionStart;
+    const totalMs=cfg.lengthMin*60000;
+    const el=document.getElementById('deltaVsBest');
+    if(!state.passTimeUp && totalElapsed<totalMs) {
+      const left=Math.max(0,totalMs-totalElapsed);
+      const mm=Math.floor(left/60000), ss=Math.floor((left%60000)/1000);
+      el.textContent=`Tid kvar ${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')} (+${cfg.extraLaps}v)`;
+      el.className='delta-val';
+      return;
+    }
+    if(state.passTimeUp && state.passLapsRemaining!=null) {
+      el.textContent=`SISTA VARVEN – ${state.passLapsRemaining} kvar`;
+      el.className='delta-val slower';
+      return;
+    }
   }
   if(state.bestLap) {
     const d=elapsed-state.bestLap;
@@ -1176,6 +1233,16 @@ function updateTimer() {
     el.className='delta-val '+(d<0?'faster':'slower');
   }
 }
+// Auto-trigger timeUp announcement i pass-läge när minuten passeras
+setInterval(()=>{
+  if(!state.session || !isPassMode() || !state.sessionStart || state.passTimeUp) return;
+  const cfg=getPassConfig();
+  if((Date.now()-state.sessionStart)>=cfg.lengthMin*60000) {
+    state.passTimeUp=true;
+    state.passLapsRemaining=cfg.extraLaps;
+    speak('Tiden är ute');
+  }
+}, 500);
 
 function recordLap(lapMs) {
   const completedSplits=state.currentLapSplits.slice();
@@ -1191,16 +1258,40 @@ function recordLap(lapMs) {
   setTimeout(()=>{ if(state.session) el.className='big-time running'; },1200);
   document.getElementById('sc-laps').textContent=state.lapTimes.length;
   document.getElementById('sc-best').textContent=msToDisplay(state.bestLap);
-  speakLap(lapMs,lapNum,prevLap,prevBest);
+
+  // Pass-läge: hantera timeUp / extra varv / målgång
+  let isFinishLap=false, roundMsg=null;
+  if(isPassMode()) {
+    const cfg=getPassConfig();
+    if(!state.passTimeUp && state.sessionStart && (Date.now()-state.sessionStart)>=cfg.lengthMin*60000) {
+      state.passTimeUp=true;
+      state.passLapsRemaining=cfg.extraLaps;
+    }
+    if(state.passTimeUp && state.passLapsRemaining!=null) {
+      if(state.passLapsRemaining<=0) {
+        roundMsg='MÅLGÅNG!'; isFinishLap=true; state.passFinished=true;
+      } else {
+        roundMsg=`${state.passLapsRemaining} varv kvar.`;
+        state.passLapsRemaining--;
+        if(state.passLapsRemaining<0) state.passLapsRemaining=0;
+      }
+    }
+  }
+
+  speakLap(lapMs,lapNum,prevLap,prevBest,{isFinishLap,roundMsg});
   state.previousLapSplits=completedSplits;
   state.currentLapSplits=[];
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
   renderLapList();
-  if(isPB&&lapNum>1) showToast('🏆 Nytt personbästa!');
+  if(isFinishLap) {
+    showToast('🏁 MÅLGÅNG – tryck Avsluta för att spara');
+    document.getElementById('manualBtn').disabled=true;
+  } else if(isPB&&lapNum>1) showToast('🏆 Nytt personbästa!');
   else showToast(`Varv ${lapNum}: ${msToDisplay(lapMs)}`);
 }
 function manualLap() {
   if(!state.session) return;
+  if(state.passFinished) { showToast('Passet är klart – tryck Avsluta'); return; }
   if(!state.lapStart) { startActiveTiming(); flashScreen(); return; }
   const lapMs=Date.now()-state.lapStart;
   if(lapMs<3000) return;
@@ -1564,7 +1655,29 @@ document.addEventListener('change', e=>{
   if(['v-laptime','v-delta','v-pb','comparisonModeInput','totalCalloutInput','targetLapInput'].includes(e.target.id)) { saveSessionVoice(); renderLaps&&renderLaps(); }
   if(['cv-laptime','cv-delta','cv-comparisonMode','cv-totalCallout','cv-targetLap'].includes(e.target.id)) { saveCoachVoice(); renderCoachView&&renderCoachView(); }
 });
-setTimeout(()=>{ loadSessionVoice(); loadCoachVoice(); },10);
+setTimeout(()=>{ loadSessionVoice(); loadCoachVoice(); loadPassPrefs(); },10);
+function loadPassPrefs() {
+  let v={}; try { v=JSON.parse(localStorage.getItem('mc_pass_prefs')||'{}'); } catch(e){}
+  const cb=document.getElementById('useStructuredPass');
+  const card=document.getElementById('sessionPassCard');
+  const lm=document.getElementById('sessionLengthMin');
+  const el=document.getElementById('sessionExtraLaps');
+  if(cb) cb.checked=!!v.use;
+  if(lm && v.lengthMin!=null) lm.value=v.lengthMin;
+  if(el && v.extraLaps!=null) el.value=v.extraLaps;
+  if(card) card.style.display=cb?.checked?'grid':'none';
+  cb?.addEventListener('change',()=>{ if(card) card.style.display=cb.checked?'grid':'none'; savePassPrefs(); });
+  lm?.addEventListener('change',savePassPrefs);
+  el?.addEventListener('change',savePassPrefs);
+}
+function savePassPrefs() {
+  const v={
+    use:document.getElementById('useStructuredPass')?.checked,
+    lengthMin:document.getElementById('sessionLengthMin')?.value,
+    extraLaps:document.getElementById('sessionExtraLaps')?.value
+  };
+  try { localStorage.setItem('mc_pass_prefs', JSON.stringify(v)); } catch(e){}
+}
 function getTotalCalloutPhrase(now) {
   if(!state.sessionStart||!state.totalCalloutMinutes.length) return null;
   const elapsedMin=(now-state.sessionStart)/60000;
