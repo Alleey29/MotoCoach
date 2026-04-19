@@ -1033,6 +1033,7 @@ document.addEventListener('visibilitychange',()=>{
 function startActiveTiming(now=Date.now()) {
   state.waitingForFirstCrossing=false;
   state.lapStart=now; state.sessionStart=now;
+  speak('START');
   state.startLine.lastCrossTime=now;
   state.currentLapSplits=[];
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
@@ -2123,12 +2124,8 @@ function riderManualLap(id) {
   // Första passering = "let's go"
   if(r.waiting) {
     r.waiting=false; r.sessionStart=now; r.lapStart=now; r.nextTotalCalloutIndex=0;
-    if(!coachState.clockStart) {
-      coachState.clockStart=now;
-      speak('Klockan startad');
-    } else {
-      speak((cfg.name?r.name+', ':'')+"let's go!");
-    }
+    if(!coachState.clockStart) coachState.clockStart=now;
+    speak('START');
     renderCoachView();
     return;
   }
