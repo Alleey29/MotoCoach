@@ -446,7 +446,7 @@ const state = {
   session:false, waitingForFirstCrossing:false, lapTimes:[], bestLap:null, lapStart:null, sessionStart:null,
   timerInterval:null, trackName:'', comparisonMode:'previous',
   totalCalloutMinutes:[10,15,20,25], nextTotalCalloutIndex:0,
-  lastPos:null, gpsWatcher:null, gpsStarted:false,
+  lastPos:null, gpsWatcher:null, gpsStarted:false, gpsSampleCount:0, lastGPSTime:null, wakeLock:null,
   gpsCalibrated:false, gpsCalibPrecision:null,
   startLine:{points:[], active:false, lastSide:null, lastCrossTime:0},
   splitLines:[], currentSplitPoints:[], currentLapSplits:[], previousLapSplits:[],
@@ -562,6 +562,7 @@ function initGPS() {
 function onGPSUpdate(pos) {
   state.lastPos=pos;
   state.lastGPSTime=Date.now();
+  state.gpsSampleCount++;
   const acc=Math.round(pos.coords.accuracy);
   if(acc<=5) setGPSStatus('ok',`GPS ±${acc}m`);
   else if(acc<=15) setGPSStatus('weak',`GPS ±${acc}m`);
@@ -613,8 +614,8 @@ function renderDebugPanel() {
   const lines=[];
   const gpsAge=state.lastGPSTime?((Date.now()-state.lastGPSTime)/1000).toFixed(1)+'s':'–';
   const acc=state.lastPos?Math.round(state.lastPos.coords.accuracy):'–';
-  lines.push(`GPS: ${state.gpsStarted?'JA':'NEJ'}  ±${acc}m  uppdat: ${gpsAge}`);
-  lines.push(`Session: ${state.session?'JA':'NEJ'}  Startlinje: ${state.startLine.active?'JA':'NEJ'}`);
+  lines.push(`GPS: ${state.gpsStarted?'JA':'NEJ'}  ±${acc}m  uppdat: ${gpsAge}  #${state.gpsSampleCount}`);
+  lines.push(`Session: ${state.session?'JA':'NEJ'}  Startlinje: ${state.startLine.active?'JA':'NEJ'}  Wake: ${state.wakeLock?'JA':'NEJ'}`);
   if(state.startLine.active && state.startLine.points.length===2 && state.lastPos) {
     const p1=state.startLine.points[0], p2=state.startLine.points[1];
     const lat=state.lastPos.coords.latitude, lng=state.lastPos.coords.longitude;
@@ -716,7 +717,23 @@ function startSession() {
   showToast('✓ Redo – kör till startlinjen');
   renderLapList();
   renderDebugPanel();
+  acquireWakeLock();
 }
+async function acquireWakeLock() {
+  try {
+    if('wakeLock' in navigator) {
+      state.wakeLock=await navigator.wakeLock.request('screen');
+      state.wakeLock.addEventListener('release',()=>{ state.wakeLock=null; });
+      console.log('[wakeLock] acquired');
+    }
+  } catch(e) { console.log('[wakeLock] failed', e); }
+}
+function releaseWakeLock() {
+  if(state.wakeLock) { state.wakeLock.release().catch(()=>{}); state.wakeLock=null; }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible' && state.session && !state.wakeLock) acquireWakeLock();
+});
 function startActiveTiming(now=Date.now()) {
   state.waitingForFirstCrossing=false;
   state.lapStart=now; state.sessionStart=now;
@@ -727,6 +744,7 @@ function startActiveTiming(now=Date.now()) {
 }
 function stopSession() {
   state.session=false; state.waitingForFirstCrossing=false;
+  releaseWakeLock();
   const dbg=document.getElementById('crossDebug'); if(dbg) dbg.style.display='none';
   clearInterval(state.timerInterval);
   const btn=document.getElementById('mainBtn');
