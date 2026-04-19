@@ -218,7 +218,11 @@
   .view-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
   .view-title { font-size:18px; font-weight:800; color:var(--text); letter-spacing:-0.3px; }
   .text-btn-danger { background:transparent; border:1px solid var(--red); color:var(--red); padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; letter-spacing:0.3px; text-transform:uppercase; }
-  .history-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:10px; box-shadow:var(--shadow-sm); }
+  .history-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:var(--shadow-sm); }
+  .swipe-row { position:relative; margin-bottom:10px; overflow:hidden; border-radius:14px; }
+  .swipe-bg { position:absolute; inset:0; background:var(--red); border-radius:14px; display:flex; align-items:center; justify-content:flex-end; padding-right:22px; color:#fff; font-weight:700; font-size:13px; letter-spacing:1.5px; pointer-events:none; }
+  .swipe-row > .history-card { position:relative; transition:transform 0.22s ease; touch-action:pan-y; }
+  .swipe-row.swiping > .history-card { transition:none; }
   .hist-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; }
   .hist-track { font-size:16px; font-weight:700; color:var(--text); letter-spacing:-0.2px; }
   .hist-name { font-size:12px; font-weight:600; color:var(--red); margin-top:2px; }
@@ -1207,7 +1211,7 @@ function renderHistoryInto(containerId, filterFn) {
       return `<details style="margin-top:4px"><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;background:${bg};border:1px solid ${bd};border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:13px">${headRow}</summary><div style="padding:6px 8px">${splitRow}</div></details>`;
     }).join('');
     const title=(s.sessionName||s.track||'Session');
-    return `<details class="history-card" style="padding:0;overflow:hidden">
+    return `<div class="swipe-row" data-id="${s.id}"><div class="swipe-bg">RADERA ✕</div><details class="history-card" style="padding:0;overflow:hidden">
       <summary style="cursor:pointer;list-style:none;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div style="min-width:0;flex:1">
           <div class="hist-track" style="font-weight:700">${title}</div>
@@ -1226,7 +1230,7 @@ function renderHistoryInto(containerId, filterFn) {
         <div style="margin-top:8px">${lapsHtml}</div>
         <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="hist-x" onclick="event.preventDefault();deleteHistoryEntry('${s.id}')" style="background:transparent;border:1px solid var(--border);color:var(--text-2);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px">✕ Radera</button></div>
       </div>
-    </details>`;
+    </details></div>`;
   }).join('');
 }
 function deleteHistoryEntry(id) {
@@ -2411,6 +2415,49 @@ document.addEventListener('touchstart', function unlock() {
   window.speechSynthesis.speak(u);
   document.removeEventListener('touchstart', unlock);
 },{once:true});
+
+// Swipe-to-delete på historik-kort
+(function(){
+  let row=null, card=null, startX=0, startY=0, dx=0, locked=false, axis=null;
+  const THRESHOLD=110;
+  function onStart(e) {
+    const t=e.target.closest('.swipe-row'); if(!t) return;
+    row=t; card=t.querySelector('.history-card'); if(!card) { row=null; return; }
+    const p=e.touches?e.touches[0]:e;
+    startX=p.clientX; startY=p.clientY; dx=0; axis=null; locked=false;
+  }
+  function onMove(e) {
+    if(!row||!card) return;
+    const p=e.touches?e.touches[0]:e;
+    const ddx=p.clientX-startX, ddy=p.clientY-startY;
+    if(axis===null) {
+      if(Math.abs(ddx)<6 && Math.abs(ddy)<6) return;
+      axis = Math.abs(ddx)>Math.abs(ddy) ? 'x' : 'y';
+      if(axis==='x') { row.classList.add('swiping'); locked=true; }
+      else { row=null; return; }
+    }
+    if(axis!=='x') return;
+    dx=Math.min(0, ddx);
+    if(dx<-20) e.preventDefault && e.preventDefault();
+    card.style.transform=`translateX(${Math.max(dx,-260)}px)`;
+  }
+  function onEnd() {
+    if(!row||!card) return;
+    row.classList.remove('swiping');
+    const id=row.getAttribute('data-id');
+    if(dx<-THRESHOLD && id) {
+      card.style.transform='translateX(-110%)';
+      setTimeout(()=>deleteHistoryEntry(id), 180);
+    } else {
+      card.style.transform='';
+    }
+    row=null; card=null; dx=0; axis=null; locked=false;
+  }
+  document.addEventListener('touchstart', onStart, {passive:true});
+  document.addEventListener('touchmove', onMove, {passive:false});
+  document.addEventListener('touchend', onEnd);
+  document.addEventListener('touchcancel', onEnd);
+})();
 </script>
 </body>
 </html>
