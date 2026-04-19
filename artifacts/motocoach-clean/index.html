@@ -1090,7 +1090,6 @@ function startSession() {
   state.timerInterval=setInterval(updateTimer,100);
   document.getElementById('bigTimer').textContent='00:00.0';
   document.getElementById('bigTimer').className='big-time';
-  speak('Session redo. Första passering startar tidtagningen.');
   showToast('✓ Redo – kör till startlinjen');
   renderLapList();
   renderDebugPanel();
@@ -1121,7 +1120,7 @@ function startActiveTiming(now=Date.now()) {
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
   // Pass-läge: nollställ timeUp-state vid start
   state.passTimeUp=false; state.passLapsRemaining=null; state.passFinished=false;
-  speak('Leeets goo!'); showToast('✓ Tidtagning startad');
+  showToast('✓ Tidtagning startad');
 }
 function isPassMode() { return !!document.getElementById('useStructuredPass')?.checked; }
 function getPassConfig() {
