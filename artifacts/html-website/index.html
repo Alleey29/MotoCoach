@@ -133,14 +133,19 @@
   .crossing-flash { position:fixed; inset:0; pointer-events:none; z-index:9998; background:rgba(255,106,0,0.15); opacity:0; transition:opacity 0.1s; }
   .crossing-flash.active { opacity:1; }
   .leaflet-tile { filter:brightness(0.7) saturate(0.5); }
-  .calib-btn { width:100%; padding:13px; border-radius:7px; border:none; font-family:'Barlow',sans-serif; font-weight:700; font-size:12px; letter-spacing:1.2px; text-transform:uppercase; cursor:pointer; margin-bottom:8px; display:flex; align-items:center; gap:10px; transition:all 0.15s; }
-  .calib-btn-start { background:#00e676; color:#000; }
-  .calib-btn-sector { background:#161616; color:#f0f0f0; border:1px solid #222; }
-  .calib-btn:active { opacity:0.7; transform:scale(0.98); }
-  .calib-status { font-family:'Share Tech Mono',monospace; font-size:10px; padding:3px 8px; border-radius:3px; margin-left:auto; flex-shrink:0; }
-  .calib-status.done { background:#00e676; color:#000; }
-  .calib-status.empty { background:#222; color:#555; }
-  .calib-section-title { font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:2px; color:#555; margin-bottom:8px; }
+  .calib-master { width:100%; padding:14px; border-radius:8px; border:none; font-family:'Barlow',sans-serif; font-weight:700; font-size:13px; letter-spacing:1.4px; text-transform:uppercase; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px; transition:all 0.15s; margin-bottom:10px; }
+  .calib-master.uncal { background:var(--accent); color:#000; }
+  .calib-master.calibrated { background:var(--green); color:#000; }
+  .calib-master:active { opacity:0.8; transform:scale(0.98); }
+  .map-btn:disabled { opacity:0.3; pointer-events:none; }
+  .line-coord-list { margin:8px 0 10px; display:flex; flex-direction:column; gap:4px; }
+  .line-coord-row { display:flex; align-items:center; gap:8px; background:var(--surface2); border:1px solid var(--border); border-radius:5px; padding:6px 9px; font-family:var(--font-mono); font-size:10px; color:var(--muted); }
+  .line-coord-row.selected { border-color:var(--accent); }
+  .line-coord-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .line-coord-label { color:var(--text); font-weight:700; min-width:38px; }
+  .line-coord-text { flex:1; overflow:hidden; text-overflow:ellipsis; }
+  .line-rotate-btn { background:transparent; border:1px solid var(--border); color:var(--muted); border-radius:4px; padding:3px 7px; font-family:var(--font-mono); font-size:9px; cursor:pointer; }
+  .line-rotate-btn.active { border-color:var(--accent); color:var(--accent); }
   ::-webkit-scrollbar { width:3px; }
   ::-webkit-scrollbar-thumb { background:var(--border); }
 </style>
@@ -194,21 +199,15 @@
 <div class="view" id="view-map" style="flex-direction:column;">
   <div id="map"></div>
   <div class="map-instructions">
-    <div style="margin-bottom:12px;">
-      <div class="calib-section-title">STARTLINJE</div>
-      <button class="calib-btn calib-btn-start" onclick="startCalibration('start')">
-        <span>📍</span><span>KALIBRERA VID STARTLINJEN</span>
-        <span class="calib-status empty" id="status-start">EJ SATT</span>
-      </button>
-      <div style="font-size:11px;color:#444;margin-bottom:4px;padding-left:2px;" id="coord-start">Stå still exakt vid linjen och tryck</div>
+    <button id="calibMasterBtn" class="calib-master uncal" onclick="startCalibration()">📡 KALIBRERA GPS</button>
+    <div id="drawModeBadge" style="display:none">
+      <div class="draw-mode-badge"><div class="draw-dot"></div> RITLÄGE – TAP PÅ KARTAN FÖR ATT SÄTTA LINJE</div>
     </div>
-    <div style="margin-bottom:12px;">
-      <div class="calib-section-title">MELLANTIDER (valfritt)</div>
-      <button class="calib-btn calib-btn-sector" onclick="startCalibration('sector1')"><span style="color:#00b0ff;">●</span><span>MELLANTID 1</span><span class="calib-status empty" id="status-sector1">EJ SATT</span></button>
-      <button class="calib-btn calib-btn-sector" onclick="startCalibration('sector2')"><span style="color:#ffea00;">●</span><span>MELLANTID 2</span><span class="calib-status empty" id="status-sector2">EJ SATT</span></button>
-      <button class="calib-btn calib-btn-sector" onclick="startCalibration('sector3')"><span style="color:#ff1744;">●</span><span>MELLANTID 3</span><span class="calib-status empty" id="status-sector3">EJ SATT</span></button>
-    </div>
+    <div class="map-instr-text" id="mapInstrText">Kalibrera GPS först. Rita sedan en <strong>grön startlinje</strong> och upp till <strong>tre mellantider</strong>.</div>
+    <div class="line-coord-list" id="lineCoordList"></div>
     <div class="map-btns">
+      <button class="map-btn map-btn-start" id="drawStartBtn" onclick="startDrawStartLine()" disabled>STARTLINJE</button>
+      <button class="map-btn map-btn-split" id="drawSplitBtn" onclick="startDrawSplitLine()" disabled>+ MELLANTID</button>
       <button class="map-btn map-btn-secondary" onclick="centerOnMe()">📡 CENTRERA</button>
       <button class="map-btn map-btn-danger" onclick="clearAllLines()">✕ RENSA ALLT</button>
     </div>
@@ -216,17 +215,17 @@
 </div>
 
 <div id="calibModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;flex-direction:column;align-items:center;justify-content:center;gap:20px;">
-  <div style="background:#161616;border:1px solid #00e676;border-radius:12px;padding:30px 24px;text-align:center;max-width:280px;width:90%;">
-    <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;color:#00e676;margin-bottom:8px;" id="calibTitle">Kalibrerar...</div>
-    <div style="font-size:13px;color:#888;margin-bottom:20px;">Stå still exakt vid linjen</div>
+  <div style="background:#161616;border:1px solid #ff6a00;border-radius:12px;padding:30px 24px;text-align:center;max-width:280px;width:90%;">
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;color:#ff6a00;margin-bottom:8px;">Kalibrerar GPS...</div>
+    <div style="font-size:13px;color:#888;margin-bottom:20px;">Stå stilla – samlar 10 mätningar</div>
     <div style="position:relative;width:80px;height:80px;margin:0 auto 20px;">
       <svg width="80" height="80" style="transform:rotate(-90deg)">
         <circle cx="40" cy="40" r="34" fill="none" stroke="#222" stroke-width="6"/>
-        <circle id="calibRing" cx="40" cy="40" r="34" fill="none" stroke="#00e676" stroke-width="6" stroke-dasharray="213" stroke-dashoffset="213" style="transition:stroke-dashoffset 0.3s"/>
+        <circle id="calibRing" cx="40" cy="40" r="34" fill="none" stroke="#ff6a00" stroke-width="6" stroke-dasharray="213" stroke-dashoffset="213" style="transition:stroke-dashoffset 0.3s"/>
       </svg>
-      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;font-size:12px;color:#00e676;" id="calibProgress">0%</div>
+      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Share Tech Mono',monospace;font-size:12px;color:#ff6a00;" id="calibProgress">0%</div>
     </div>
-    <div style="font-size:11px;color:#555;margin-bottom:20px;">Tar 10 mätningar för maximal precision</div>
+    <div style="font-size:11px;color:#555;margin-bottom:20px;">Filtrerar 7 bästa av 10 för maximal precision</div>
     <button onclick="cancelCalibration()" style="background:transparent;border:1px solid #444;color:#888;padding:10px 20px;border-radius:6px;font-family:'Barlow',sans-serif;font-weight:700;font-size:12px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;">AVBRYT</button>
   </div>
 </div>
@@ -271,17 +270,18 @@
   <button class="btn btn-start" style="width:100%;margin-top:4px;" onclick="saveSettings()">SPARA & STÄNG</button>
 </div>
 <script>
-const sectorColors=['#00b0ff','#ffea00','#ff1744'];
+const sectorColors=['#00b0ff','#00e676','#ffea00'];
 const state = {
   session:false, waitingForFirstCrossing:false, lapTimes:[], bestLap:null, lapStart:null, sessionStart:null,
   timerInterval:null, trackName:'', comparisonMode:'previous',
   totalCalloutMinutes:[10,15,20,25], nextTotalCalloutIndex:0,
   lastPos:null, gpsWatcher:null, gpsStarted:false,
-  linePoints:[], lineActive:false,
-  lastCrossSide:null, lastCrossTime:0, crossCooldown:15000,
-  sectorLines:[null,null,null], lastSectorSide:[null,null,null], lastSectorCross:[0,0,0],
-  currentLapSplits:[], previousLapSplits:[],
-  calibrating:false, calibSamples:[], calibTarget:null
+  gpsCalibrated:false, gpsCalibPrecision:null,
+  startLine:{points:[], active:false, lastSide:null, lastCrossTime:0},
+  splitLines:[], currentSplitPoints:[], currentLapSplits:[], previousLapSplits:[],
+  drawMode:null, crossCooldown:15000, splitCrossCooldown:8000,
+  calibrating:false, calibSamples:[],
+  selectedLine:null
 };
 
 function msToDisplay(ms) {
@@ -459,8 +459,8 @@ function onGPSUpdate(pos) {
     if(state.calibSamples.length>=10) finishCalibration();
     return;
   }
-  if(state.session&&state.lineActive) checkLineCrossing(pos.coords.latitude,pos.coords.longitude);
-  if(state.session&&state.lapStart) state.sectorLines.forEach((line,i)=>{ if(line&&line.length===2) checkSectorCrossing(pos.coords.latitude,pos.coords.longitude,line,i); });
+  if(state.session&&state.startLine.active) checkStartLineCrossing(pos.coords.latitude,pos.coords.longitude);
+  if(state.session&&state.lapStart&&state.splitLines.length) checkSplitCrossings(pos.coords.latitude,pos.coords.longitude);
 }
 
 function onGPSError(err) {
@@ -473,37 +473,39 @@ function setGPSStatus(s,text) {
   document.getElementById('gpsLabel').textContent=text;
 }
 
-function checkLineCrossing(lat,lng) {
-  if(state.linePoints.length<2) return;
+function checkStartLineCrossing(lat,lng) {
+  if(state.startLine.points.length<2) return;
   const now=Date.now();
-  if(now-state.lastCrossTime<state.crossCooldown) return;
-  if(!isWithinCorridor(lat,lng,state.linePoints,8)) return;
-  const p1=state.linePoints[0], p2=state.linePoints[1];
+  if(now-state.startLine.lastCrossTime<state.crossCooldown) return;
+  if(!isWithinCorridor(lat,lng,state.startLine.points,8)) return;
+  const p1=state.startLine.points[0], p2=state.startLine.points[1];
   const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
-  if(state.lastCrossSide!==null&&side!==0&&side!==state.lastCrossSide) {
-    state.lastCrossTime=now;
+  if(state.startLine.lastSide!==null&&side!==0&&side!==state.startLine.lastSide) {
+    state.startLine.lastCrossTime=now;
     triggerLapCrossing();
   }
-  if(side!==0) state.lastCrossSide=side;
+  if(side!==0) state.startLine.lastSide=side;
 }
 
-function checkSectorCrossing(lat,lng,line,idx) {
+function checkSplitCrossings(lat,lng) {
   const now=Date.now();
-  if(now-state.lastSectorCross[idx]<10000) return;
-  if(state.currentLapSplits[idx]!==undefined) return;
-  if(!isWithinCorridor(lat,lng,line,8)) return;
-  const p1=line[0], p2=line[1];
-  const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
-  if(state.lastSectorSide[idx]!==null&&side!==0&&side!==state.lastSectorSide[idx]) {
-    state.lastSectorCross[idx]=now;
-    const splitMs=now-state.lapStart;
-    state.currentLapSplits[idx]=splitMs;
-    const prev=state.previousLapSplits[idx];
-    if(prev!==undefined) speak(`Mellantid ${idx+1}. ${diffSpeech(splitMs-prev)}`);
-    else speak(`Mellantid ${idx+1}.`);
-    showToast(`M${idx+1}: ${msToDisplay(splitMs)}`);
-  }
-  if(side!==0) state.lastSectorSide[idx]=side;
+  state.splitLines.forEach((line,index)=>{
+    if(now-line.lastCrossTime<state.splitCrossCooldown) return;
+    if(state.currentLapSplits[index]!==undefined) return;
+    if(!isWithinCorridor(lat,lng,line.points,8)) return;
+    const p1=line.points[0], p2=line.points[1];
+    const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
+    if(line.lastSide!==null&&side!==0&&side!==line.lastSide) {
+      line.lastCrossTime=now;
+      const splitMs=now-state.lapStart;
+      state.currentLapSplits[index]=splitMs;
+      const prev=state.previousLapSplits[index];
+      if(prev!==undefined) speak(`Mellantid ${index+1}. ${diffSpeech(splitMs-prev)}`);
+      else speak(`Mellantid ${index+1}.`);
+      showToast(`M${index+1}: ${msToDisplay(splitMs)}`);
+    }
+    if(side!==0) line.lastSide=side;
+  });
 }
 
 function isWithinCorridor(lat,lng,line,maxMeters) {
@@ -550,8 +552,8 @@ function toggleSession() {
 function startSession() {
   state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
   state.currentLapSplits=[]; state.previousLapSplits=[];
-  state.lastCrossSide=null; state.lastCrossTime=0;
-  state.lastSectorSide=[null,null,null]; state.lastSectorCross=[0,0,0];
+  state.startLine.lastSide=null; state.startLine.lastCrossTime=0;
+  state.splitLines.forEach(line=>{ line.lastSide=null; line.lastCrossTime=0; });
   const btn=document.getElementById('mainBtn');
   btn.textContent='STOPP SESSION'; btn.className='btn btn-stop';
   document.getElementById('manualBtn').disabled=false;
@@ -567,9 +569,9 @@ function startActiveTiming(now=Date.now()) {
   state.waitingForFirstCrossing=false;
   state.lapStart=now;
   state.sessionStart=now;
-  state.lastCrossTime=now;
+  state.startLine.lastCrossTime=now;
   state.currentLapSplits=[];
-  state.lastSectorSide=[null,null,null]; state.lastSectorCross=[0,0,0];
+  state.splitLines.forEach(line=>{ line.lastSide=null; line.lastCrossTime=0; });
   speak('Tidtagning startad.');
   showToast('✓ Tidtagning startad');
 }
@@ -625,7 +627,7 @@ function recordLap(lapMs) {
   speakLap(lapMs,lapNum,previousLap,previousBest);
   state.previousLapSplits=completedSplits;
   state.currentLapSplits=[];
-  state.lastSectorSide=[null,null,null]; state.lastSectorCross=[0,0,0];
+  state.splitLines.forEach(line=>{ line.lastSide=null; line.lastCrossTime=0; });
   renderLapList();
   if(isPB&&lapNum>1) showToast('🏆 NYTT PERSONBÄSTA!');
   else showToast(`Varv ${lapNum}: ${msToDisplay(lapMs)}`);
@@ -669,7 +671,11 @@ function renderLapList() {
   }).join('');
 }
 
-let map, lineLayer=null, sectorLayers=[null,null,null], tempMarkers=[];
+let map, tempMarkers=[], startLayers=[], splitLayers=[];
+
+function fix7(v) { return parseFloat(v.toFixed(7)); }
+function fixedPt(latlng) { return { lat:fix7(latlng.lat), lng:fix7(latlng.lng) }; }
+
 function initMap() {
   mapInitialized=true;
   const center=state.lastPos?[state.lastPos.coords.latitude,state.lastPos.coords.longitude]:[57.707,11.966];
@@ -677,23 +683,25 @@ function initMap() {
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:21,maxNativeZoom:19}).addTo(map);
   const myIcon=L.divIcon({html:`<div style="width:14px;height:14px;background:#00b0ff;border-radius:50%;border:3px solid white;box-shadow:0 0 10px rgba(0,176,255,0.8)"></div>`,iconSize:[14,14],iconAnchor:[7,7],className:''});
   if(state.lastPos) window._myMarker=L.marker([state.lastPos.coords.latitude,state.lastPos.coords.longitude],{icon:myIcon,zIndexOffset:1000}).addTo(map);
-  if(state.linePoints.length===2) drawLineOnMap();
-  state.sectorLines.forEach((line,i)=>{ if(line) drawSectorOnMap(i); });
+  if(state.startLine.points.length===2) drawStartLineOnMap();
+  state.splitLines.forEach((line,index)=>drawSplitLineOnMap(line,index));
+  map.on('click',onMapClick);
   updateLineStatus();
+  updateCoordList();
+  installRotationGesture();
 }
 
-function startCalibration(target) {
+// ── KALIBRERING ──────────────────────────
+function startCalibration() {
   if(!state.gpsStarted) { showToast('Starta GPS först!'); return; }
   const acc=state.lastPos?Math.round(state.lastPos.coords.accuracy):99;
-  if(acc>15) { showToast(`GPS för svag (±${acc}m) – vänta lite till`); return; }
+  if(acc>15) { showToast('Vänta på bättre GPS-signal'); return; }
   state.calibrating=true;
   state.calibSamples=[];
-  state.calibTarget=target;
   document.getElementById('calibModal').style.display='flex';
-  document.getElementById('calibTitle').textContent=target==='start'?'Kalibrerar startlinje...':`Kalibrerar mellantid ${target.replace('sector','')}...`;
   document.getElementById('calibProgress').textContent='0%';
   document.getElementById('calibRing').style.strokeDashoffset='213';
-  speak('Stå still. Kalibrerar position.');
+  speak('Kalibrerar GPS. Stå stilla.');
 }
 
 function updateCalibProgress() {
@@ -714,113 +722,279 @@ function finishCalibration() {
   state.calibrating=false;
   const sorted=[...state.calibSamples].sort((a,b)=>a.acc-b.acc);
   const best=sorted.slice(0,7);
-  const avgLat=best.reduce((a,b)=>a+b.lat,0)/best.length;
-  const avgLng=best.reduce((a,b)=>a+b.lng,0)/best.length;
   const avgAcc=Math.round(best.reduce((a,b)=>a+b.acc,0)/best.length);
-  const point={lat:parseFloat(avgLat.toFixed(7)),lng:parseFloat(avgLng.toFixed(7))};
   document.getElementById('calibProgress').textContent='100%';
   document.getElementById('calibRing').style.strokeDashoffset='0';
   setTimeout(()=>{
     document.getElementById('calibModal').style.display='none';
-    if(state.calibTarget==='start') {
-      const perp=calcPerpendicularLine(point,6);
-      state.linePoints=perp;
-      state.lineActive=true;
-      state.lastCrossSide=null;
-      state.lastCrossTime=0;
-      updateCalibUI('start',point.lat,point.lng,avgAcc);
-      if(map) drawLineOnMap();
-      showToast(`✓ Startlinje kalibrerad! ±${avgAcc}m`);
-      speak(`Startlinje kalibrerad. Precision plus minus ${avgAcc} meter. Klar att köra!`);
-    } else {
-      const idx=parseInt(state.calibTarget.replace('sector',''))-1;
-      const perp=calcPerpendicularLine(point,6);
-      state.sectorLines[idx]=perp;
-      state.lastSectorSide[idx]=null;
-      state.lastSectorCross[idx]=0;
-      updateCalibUI(state.calibTarget,point.lat,point.lng,avgAcc);
-      if(map) drawSectorOnMap(idx);
-      showToast(`✓ Mellantid ${idx+1} kalibrerad! ±${avgAcc}m`);
-      speak(`Mellantid ${idx+1} kalibrerad.`);
-    }
-    updateLineStatus();
+    state.gpsCalibrated=true;
+    state.gpsCalibPrecision=avgAcc;
+    updateCalibButton();
+    updateDrawButtonsEnabled();
+    showToast(`✓ GPS kalibrerad ±${avgAcc}m`);
+    speak(`GPS kalibrerad. Precision plus minus ${avgAcc} meter.`);
   },400);
 }
 
-function calcPerpendicularLine(center,meters) {
-  let heading=90;
-  if(state.lastPos&&state.lastPos.coords.heading!=null&&!isNaN(state.lastPos.coords.heading)) heading=state.lastPos.coords.heading;
-  const perpHeading=(heading+90)%360;
-  const rad=perpHeading*Math.PI/180;
-  const dLat=(meters*Math.cos(rad))/111320;
-  const dLng=(meters*Math.sin(rad))/(111320*Math.cos(center.lat*Math.PI/180));
-  return [
-    {lat:parseFloat((center.lat-dLat).toFixed(7)),lng:parseFloat((center.lng-dLng).toFixed(7))},
-    {lat:parseFloat((center.lat+dLat).toFixed(7)),lng:parseFloat((center.lng+dLng).toFixed(7))}
-  ];
-}
-
-function updateCalibUI(target,lat,lng,acc) {
-  if(target==='start') {
-    const s=document.getElementById('status-start');
-    s.textContent=`±${acc}m`; s.className='calib-status done';
-    document.getElementById('coord-start').textContent=`${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+function updateCalibButton() {
+  const btn=document.getElementById('calibMasterBtn');
+  if(!btn) return;
+  if(state.gpsCalibrated) {
+    btn.className='calib-master calibrated';
+    btn.textContent=`✓ KALIBRERAD ±${state.gpsCalibPrecision}m`;
   } else {
-    const idx=target.replace('sector','');
-    const el=document.getElementById(`status-sector${idx}`);
-    if(el) { el.textContent=`±${acc}m`; el.className='calib-status done'; }
+    btn.className='calib-master uncal';
+    btn.textContent='📡 KALIBRERA GPS';
   }
 }
 
-function drawLineOnMap() {
-  if(lineLayer) { lineLayer.forEach(l=>map.removeLayer(l)); }
-  const p1=state.linePoints[0], p2=state.linePoints[1];
+function updateDrawButtonsEnabled() {
+  const en=state.gpsCalibrated;
+  const a=document.getElementById('drawStartBtn'), b=document.getElementById('drawSplitBtn');
+  if(a) a.disabled=!en;
+  if(b) b.disabled=!en||state.splitLines.length>=3;
+}
+
+// ── RITLÄGE ──────────────────────────────
+function onMapClick(e) {
+  if(!state.drawMode) return;
+  const pt=fixedPt(e.latlng);
+  const color=state.drawMode==='start'?'#00e676':sectorColors[state.splitLines.length];
+  const icon=L.divIcon({html:`<div style="width:12px;height:12px;background:${color};border-radius:50%;border:2px solid white;"></div>`,iconSize:[12,12],iconAnchor:[6,6],className:''});
+  tempMarkers.push(L.marker([pt.lat,pt.lng],{icon}).addTo(map));
+  const points=state.drawMode==='start'?state.startLine.points:state.currentSplitPoints;
+  points.push(pt);
+  if(points.length===2) {
+    if(state.drawMode==='start') {
+      state.startLine.active=true;
+      state.startLine.lastSide=null;
+      drawStartLineOnMap();
+      showToast('✓ Grön startlinje satt');
+      speak('Startlinje markerad.');
+    } else {
+      addSplitLine(points);
+      showToast(`✓ Mellantid ${state.splitLines.length} satt`);
+    }
+    finishDrawMode();
+    updateCoordList();
+  } else {
+    document.getElementById('mapInstrText').innerHTML='Punkt 1 satt. Tap nu för <strong>punkt 2</strong> – andra sidan av linjen.';
+  }
+}
+
+function startDrawStartLine() {
+  if(!state.gpsCalibrated) { showToast('Kalibrera GPS först'); return; }
+  if(state.drawMode==='start') { finishDrawMode(); return; }
+  state.startLine.points=[];
+  state.startLine.active=false;
+  state.startLine.lastSide=null;
+  startLayers.forEach(l=>map.removeLayer(l)); startLayers=[];
+  beginDrawMode('start','Tap på kartan för <strong>punkt 1</strong> – ena sidan av startlinjen.');
+}
+
+function startDrawSplitLine() {
+  if(!state.gpsCalibrated) { showToast('Kalibrera GPS först'); return; }
+  if(state.splitLines.length>=3) { showToast('Max tre mellantider'); return; }
+  if(state.drawMode==='split') { finishDrawMode(); return; }
+  state.currentSplitPoints=[];
+  beginDrawMode('split',`Tap på kartan för <strong>punkt 1</strong> – mellantid ${state.splitLines.length+1}.`);
+}
+
+function beginDrawMode(mode,text) {
+  finishDrawMode(false);
+  state.drawMode=mode;
+  document.getElementById('drawModeBadge').style.display='block';
+  document.getElementById('drawStartBtn').textContent=mode==='start'?'AVBRYT':'STARTLINJE';
+  document.getElementById('drawSplitBtn').textContent=mode==='split'?'AVBRYT':'+ MELLANTID';
+  document.getElementById('mapInstrText').innerHTML=text;
+  if(map) map.getContainer().style.cursor='crosshair';
+}
+
+function finishDrawMode(resetText=true) {
+  state.drawMode=null;
+  state.currentSplitPoints=[];
+  tempMarkers.forEach(m=>map.removeLayer(m)); tempMarkers=[];
+  if(map) map.getContainer().style.cursor='';
+  document.getElementById('drawModeBadge').style.display='none';
+  document.getElementById('drawStartBtn').textContent='STARTLINJE';
+  document.getElementById('drawSplitBtn').textContent='+ MELLANTID';
+  if(resetText) document.getElementById('mapInstrText').innerHTML=state.gpsCalibrated
+    ? 'Tap <strong>STARTLINJE</strong> eller <strong>+MELLANTID</strong> för att rita.'
+    : 'Kalibrera GPS först. Rita sedan en <strong>grön startlinje</strong> och upp till <strong>tre mellantider</strong>.';
+}
+
+// ── RITNING PÅ KARTAN ────────────────────
+function drawStartLineOnMap() {
+  startLayers.forEach(l=>map.removeLayer(l)); startLayers=[];
+  tempMarkers.forEach(m=>map.removeLayer(m)); tempMarkers=[];
+  const p1=state.startLine.points[0], p2=state.startLine.points[1];
   const line=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{color:'#00e676',weight:6,opacity:0.95,dashArray:'12,4'}).addTo(map);
-  const endIcon=L.divIcon({html:`<div style="width:14px;height:14px;background:#00e676;border-radius:50%;border:3px solid white;"></div>`,iconSize:[14,14],iconAnchor:[7,7],className:''});
-  lineLayer=[line,L.marker([p1.lat,p1.lng],{icon:endIcon}).addTo(map),L.marker([p2.lat,p2.lng],{icon:endIcon}).addTo(map)];
-  map.setView([(p1.lat+p2.lat)/2,(p1.lng+p2.lng)/2],19);
-}
-
-function drawSectorOnMap(idx) {
-  const line=state.sectorLines[idx];
-  if(!line||!map) return;
-  if(sectorLayers[idx]) sectorLayers[idx].forEach(l=>map.removeLayer(l));
-  const color=sectorColors[idx];
-  const poly=L.polyline([[line[0].lat,line[0].lng],[line[1].lat,line[1].lng]],{color,weight:5,opacity:0.95,dashArray:'8,4'}).addTo(map);
-  const endIcon=L.divIcon({html:`<div style="width:12px;height:12px;background:${color};border-radius:50%;border:2px solid white;"></div>`,iconSize:[12,12],iconAnchor:[6,6],className:''});
-  const labelIcon=L.divIcon({html:`<div style="background:${color};color:#000;border-radius:999px;padding:2px 7px;font:bold 11px Barlow,sans-serif;border:2px solid white;">M${idx+1}</div>`,iconSize:[28,18],iconAnchor:[14,9],className:''});
-  sectorLayers[idx]=[poly,L.marker([line[0].lat,line[0].lng],{icon:endIcon}).addTo(map),L.marker([line[1].lat,line[1].lng],{icon:endIcon}).addTo(map),L.marker([(line[0].lat+line[1].lat)/2,(line[0].lng+line[1].lng)/2],{icon:labelIcon}).addTo(map)];
-}
-
-function clearAllLines() {
-  state.linePoints=[]; state.lineActive=false; state.lastCrossSide=null; state.lastCrossTime=0;
-  state.sectorLines=[null,null,null]; state.lastSectorSide=[null,null,null]; state.lastSectorCross=[0,0,0];
-  state.currentLapSplits=[]; state.previousLapSplits=[];
-  if(lineLayer&&map) { lineLayer.forEach(l=>map.removeLayer(l)); lineLayer=null; }
-  sectorLayers.forEach((layers,i)=>{ if(layers&&map) layers.forEach(l=>map.removeLayer(l)); sectorLayers[i]=null; });
-  document.getElementById('status-start').textContent='EJ SATT';
-  document.getElementById('status-start').className='calib-status empty';
-  document.getElementById('coord-start').textContent='Stå still exakt vid linjen och tryck';
-  ['sector1','sector2','sector3'].forEach(s=>{
-    const el=document.getElementById(`status-${s}`);
-    if(el) { el.textContent='EJ SATT'; el.className='calib-status empty'; }
-  });
+  line.on('click',(e)=>{ L.DomEvent.stopPropagation(e); selectLine({type:'start'}); });
+  const m1=createEndpointMarker(p1,'#00e676',(latlng)=>{ state.startLine.points[0]=fixedPt(latlng); redrawStart(); });
+  const m2=createEndpointMarker(p2,'#00e676',(latlng)=>{ state.startLine.points[1]=fixedPt(latlng); redrawStart(); });
+  startLayers=[line,m1,m2];
+  map.fitBounds([[p1.lat,p1.lng],[p2.lat,p2.lng]],{padding:[80,80],maxZoom:19});
   updateLineStatus();
-  showToast('Alla linjer rensade');
+}
+
+function redrawStart() {
+  drawStartLineOnMap();
+  updateCoordList();
+}
+
+function addSplitLine(points) {
+  const index=state.splitLines.length;
+  const line={points:points.slice(), color:sectorColors[index], lastSide:null, lastCrossTime:0};
+  state.splitLines.push(line);
+  state.currentSplitPoints=[];
+  drawSplitLineOnMap(line,index);
+  updateLineStatus();
+  updateDrawButtonsEnabled();
+}
+
+function drawSplitLineOnMap(line,index) {
+  // remove old layers for this index
+  splitLayers=splitLayers.filter(rec=>{ if(rec.index===index){ rec.layers.forEach(l=>map.removeLayer(l)); return false;} return true; });
+  const p1=line.points[0], p2=line.points[1], color=line.color||sectorColors[index];
+  const layer=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{color,weight:5,opacity:0.95,dashArray:'8,4'}).addTo(map);
+  layer.on('click',(e)=>{ L.DomEvent.stopPropagation(e); selectLine({type:'split',index}); });
+  const m1=createEndpointMarker(p1,color,(latlng)=>{ line.points[0]=fixedPt(latlng); redrawSplit(index); });
+  const m2=createEndpointMarker(p2,color,(latlng)=>{ line.points[1]=fixedPt(latlng); redrawSplit(index); });
+  const labelIcon=L.divIcon({html:`<div style="background:${color};color:#000;border-radius:999px;padding:2px 7px;font:bold 11px Barlow,sans-serif;border:2px solid white;">M${index+1}</div>`,iconSize:[28,18],iconAnchor:[14,9],className:''});
+  const label=L.marker([(p1.lat+p2.lat)/2,(p1.lng+p2.lng)/2],{icon:labelIcon}).addTo(map);
+  splitLayers.push({index, layers:[layer,m1,m2,label]});
+}
+
+function redrawSplit(index) {
+  drawSplitLineOnMap(state.splitLines[index], index);
+  updateCoordList();
+}
+
+function createEndpointMarker(pt,color,onMove) {
+  const icon=L.divIcon({html:`<div style="width:18px;height:18px;background:${color};border-radius:50%;border:3px solid white;box-shadow:0 0 4px rgba(0,0,0,0.6);"></div>`,iconSize:[18,18],iconAnchor:[9,9],className:''});
+  const m=L.marker([pt.lat,pt.lng],{icon, draggable:true, autoPan:true}).addTo(map);
+  m.on('drag',(e)=>onMove(e.target.getLatLng()));
+  m.on('dragend',(e)=>{ onMove(e.target.getLatLng()); updateCoordList(); });
+  return m;
+}
+
+// ── ROTATIONSGEST (två fingrar på markerad linje) ──
+function selectLine(sel) {
+  state.selectedLine=sel;
+  updateCoordList();
+  showToast('Linje markerad – två fingrar för att rotera');
+}
+
+function getSelectedLineRef() {
+  if(!state.selectedLine) return null;
+  if(state.selectedLine.type==='start') return state.startLine.points;
+  return state.splitLines[state.selectedLine.index]?.points;
+}
+
+let rotateState=null;
+function installRotationGesture() {
+  const container=map.getContainer();
+  container.addEventListener('touchstart',(e)=>{
+    if(e.touches.length===2 && state.selectedLine) {
+      const pts=getSelectedLineRef(); if(!pts||pts.length<2) return;
+      e.preventDefault();
+      map.dragging.disable(); map.touchZoom.disable();
+      const a=e.touches[0], b=e.touches[1];
+      rotateState={ startAngle:Math.atan2(b.clientY-a.clientY, b.clientX-a.clientX), origPts:pts.map(p=>({...p})) };
+    }
+  },{passive:false});
+  container.addEventListener('touchmove',(e)=>{
+    if(rotateState && e.touches.length===2) {
+      e.preventDefault();
+      const a=e.touches[0], b=e.touches[1];
+      const ang=Math.atan2(b.clientY-a.clientY, b.clientX-a.clientX);
+      const delta=ang-rotateState.startAngle;
+      applyRotationToSelected(delta, rotateState.origPts);
+    }
+  },{passive:false});
+  container.addEventListener('touchend',(e)=>{
+    if(rotateState && e.touches.length<2) {
+      rotateState=null;
+      map.dragging.enable(); map.touchZoom.enable();
+      if(state.selectedLine?.type==='start') redrawStart();
+      else if(state.selectedLine) redrawSplit(state.selectedLine.index);
+    }
+  });
+}
+
+function applyRotationToSelected(deltaRad, origPts) {
+  const mid={lat:(origPts[0].lat+origPts[1].lat)/2, lng:(origPts[0].lng+origPts[1].lng)/2};
+  const cosA=Math.cos(deltaRad), sinA=Math.sin(deltaRad);
+  const latScale=1, lngScale=Math.cos(mid.lat*Math.PI/180);
+  const newPts=origPts.map(p=>{
+    const dx=(p.lng-mid.lng)*lngScale, dy=p.lat-mid.lat;
+    const nx=dx*cosA - dy*sinA, ny=dx*sinA + dy*cosA;
+    return { lat:fix7(mid.lat+ny), lng:fix7(mid.lng+nx/lngScale) };
+  });
+  if(state.selectedLine.type==='start') {
+    state.startLine.points=newPts;
+    drawStartLineOnMap();
+  } else {
+    state.splitLines[state.selectedLine.index].points=newPts;
+    drawSplitLineOnMap(state.splitLines[state.selectedLine.index], state.selectedLine.index);
+  }
+}
+
+// ── CLEAR & STATUS ───────────────────────
+function clearAllLines() {
+  state.startLine={points:[], active:false, lastSide:null, lastCrossTime:0};
+  state.splitLines=[]; state.currentSplitPoints=[]; state.currentLapSplits=[]; state.previousLapSplits=[];
+  state.gpsCalibrated=false; state.gpsCalibPrecision=null;
+  state.selectedLine=null;
+  if(map) {
+    startLayers.forEach(l=>map.removeLayer(l)); startLayers=[];
+    splitLayers.forEach(rec=>rec.layers.forEach(l=>map.removeLayer(l))); splitLayers=[];
+  }
+  finishDrawMode();
+  updateCalibButton();
+  updateDrawButtonsEnabled();
+  updateLineStatus();
+  updateCoordList();
+  showToast('Alla linjer rensade – kalibrera om');
 }
 
 function updateLineStatus() {
   const dot=document.getElementById('lineDot');
   const text=document.getElementById('lineText');
   if(!dot||!text) return;
-  const sectorCount=state.sectorLines.filter(Boolean).length;
-  if(state.lineActive) {
+  if(state.startLine.active) {
     dot.className='line-dot set';
-    text.innerHTML=`Startlinje aktiv – <strong>${sectorCount} mellantider</strong>`;
+    text.innerHTML=`Startlinje aktiv – <strong>${state.splitLines.length} mellantider</strong>`;
   } else {
     dot.className='line-dot unset';
     text.innerHTML='Ingen startlinje – gå till <strong>KARTA</strong>';
   }
+}
+
+function updateCoordList() {
+  const list=document.getElementById('lineCoordList');
+  if(!list) return;
+  const rows=[];
+  if(state.startLine.points.length===2) {
+    const sel=state.selectedLine?.type==='start'?'selected':'';
+    const p1=state.startLine.points[0], p2=state.startLine.points[1];
+    rows.push(`<div class="line-coord-row ${sel}" onclick="selectLineUI('start')"><span class="line-coord-dot" style="background:#00e676"></span><span class="line-coord-label">START</span><span class="line-coord-text">${p1.lat.toFixed(7)}, ${p1.lng.toFixed(7)} → ${p2.lat.toFixed(7)}, ${p2.lng.toFixed(7)}</span></div>`);
+  }
+  state.splitLines.forEach((line,i)=>{
+    const sel=state.selectedLine?.type==='split'&&state.selectedLine.index===i?'selected':'';
+    const p1=line.points[0], p2=line.points[1];
+    rows.push(`<div class="line-coord-row ${sel}" onclick="selectLineUI('split',${i})"><span class="line-coord-dot" style="background:${line.color}"></span><span class="line-coord-label">M${i+1}</span><span class="line-coord-text">${p1.lat.toFixed(7)}, ${p1.lng.toFixed(7)} → ${p2.lat.toFixed(7)}, ${p2.lng.toFixed(7)}</span></div>`);
+  });
+  list.innerHTML=rows.join('');
+}
+
+function selectLineUI(type,index) {
+  if(state.selectedLine && state.selectedLine.type===type && state.selectedLine.index===index) {
+    state.selectedLine=null;
+  } else {
+    state.selectedLine={type, index};
+  }
+  updateCoordList();
 }
 
 function centerOnMe() {
