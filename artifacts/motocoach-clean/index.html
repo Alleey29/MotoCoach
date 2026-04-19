@@ -294,7 +294,7 @@
   <button class="tab" onclick="switchTab('map')">Karta</button>
   <button class="tab" onclick="switchTab('coach')">Tränare</button>
   <button class="tab" onclick="switchTab('history')">Historik</button>
-  <button class="tab" onclick="switchTab('settings')">Inställn.</button>
+  <button class="tab" onclick="switchTab('settings')">Profil</button>
 </div>
 
 <!-- SESSION VIEW -->
@@ -514,23 +514,6 @@
 <!-- SETTINGS VIEW -->
 <div class="view" id="view-settings">
   <div class="settings-section">
-    <div class="settings-title">Tema</div>
-    <div class="theme-picker">
-      <button class="theme-opt" data-theme-opt="light" onclick="setTheme('light')">
-        <div class="theme-swatch" style="background:linear-gradient(135deg,#ffffff 50%,#dc2626 50%);border:1px solid #e5e5e7"></div>
-        <div class="theme-name">Ljus</div>
-      </button>
-      <button class="theme-opt" data-theme-opt="dark" onclick="setTheme('dark')">
-        <div class="theme-swatch" style="background:linear-gradient(135deg,#16161a 50%,#ef4444 50%)"></div>
-        <div class="theme-name">Mörk</div>
-      </button>
-      <button class="theme-opt" data-theme-opt="racing" onclick="setTheme('racing')">
-        <div class="theme-swatch" style="background:linear-gradient(135deg,#18181b 50%,#ff6a00 50%)"></div>
-        <div class="theme-name">Racing</div>
-      </button>
-    </div>
-  </div>
-  <div class="settings-section">
     <div class="settings-title">Profil</div>
     <div class="field-label">Namn</div>
     <input class="field-input" type="text" id="profileNameInput" placeholder="Ditt namn">
@@ -543,7 +526,30 @@
     <button class="btn btn-secondary" style="width:100%" onclick="addBikePrompt()">+ Lägg till motorcykel</button>
   </div>
   <div class="settings-section">
-    <div style="font-size:12px;color:var(--text-2);line-height:1.5">Röstcoach- och callout-inställningar finns nu på respektive flik (Session och Tränare) så de hör till passet.</div>
+    <div class="settings-title">Språk</div>
+    <div class="theme-picker" style="grid-template-columns:1fr 1fr">
+      <button class="theme-opt" data-lang-opt="sv" onclick="setLanguage('sv')" data-no-i18n>
+        <div class="theme-swatch" style="background:linear-gradient(180deg,#006aa7 50%,#fecc00 50%)"></div>
+        <div class="theme-name">Svenska</div>
+      </button>
+      <button class="theme-opt" data-lang-opt="en" onclick="setLanguage('en')" data-no-i18n>
+        <div class="theme-swatch" style="background:linear-gradient(180deg,#012169 33%,#fff 33% 66%,#c8102e 66%)"></div>
+        <div class="theme-name">English</div>
+      </button>
+    </div>
+  </div>
+  <div class="settings-section">
+    <div class="settings-title">Tema</div>
+    <div class="theme-picker" style="grid-template-columns:1fr 1fr">
+      <button class="theme-opt" data-theme-opt="light" onclick="setTheme('light')">
+        <div class="theme-swatch" style="background:linear-gradient(135deg,#ffffff 50%,#dc2626 50%);border:1px solid #e5e5e7"></div>
+        <div class="theme-name">Ljus</div>
+      </button>
+      <button class="theme-opt" data-theme-opt="dark" onclick="setTheme('dark')">
+        <div class="theme-swatch" style="background:linear-gradient(135deg,#16161a 50%,#ef4444 50%)"></div>
+        <div class="theme-name">Mörk</div>
+      </button>
+    </div>
   </div>
 </div>
 
@@ -2415,6 +2421,118 @@ document.addEventListener('touchstart', function unlock() {
   window.speechSynthesis.speak(u);
   document.removeEventListener('touchstart', unlock);
 },{once:true});
+
+// ─────────────── I18N (sv ↔ en) ───────────────
+const I18N_EN = {
+  // Tabs
+  'Session':'Session','Karta':'Map','Tränare':'Coach','Historik':'History','Profil':'Profile','Inställn.':'Profile',
+  // Settings labels
+  'Tema':'Theme','Ljus':'Light','Mörk':'Dark','Racing':'Racing',
+  'Språk':'Language','Svenska':'Swedish','English':'English',
+  'Namn':'Name','Nummer på crossen':'Bike number','Motorcyklar':'Motorcycles','+ Lägg till motorcykel':'+ Add motorcycle',
+  'TA BORT':'REMOVE','BYT NAMN':'RENAME','Timmar:':'Hours:','SERVICEBOK':'SERVICE LOG',
+  'Nästa oljebyte vid':'Next oil change at','Nästa oljefilter vid':'Next oil filter at',
+  '+ OLJEBYTE':'+ OIL CHANGE','+ OLJEFILTER':'+ OIL FILTER','+ ÖVRIGT':'+ OTHER',
+  // Session view
+  'Aktuellt varv':'Current lap','— vs bästa':'— vs best','Varv':'Laps','Bästa':'Best','Total':'Total',
+  'Starta session':'Start session','Avsluta session':'End session','Manuellt varv':'Manual lap',
+  'Varvtider':'Lap times','Starta en session för att börja mäta':'Start a session to begin timing',
+  'Sessionsnamn':'Session name','Motorcykel':'Motorcycle','Bana':'Track','Ingen bana laddad':'No track loaded',
+  '⚙ SESSIONS-INSTÄLLNINGAR':'⚙ SESSION SETTINGS','⚙ TRÄNAR-INSTÄLLNINGAR':'⚙ COACH SETTINGS','⚙ RÖST & LINJE':'⚙ VOICE & LINE',
+  'döljs vid sessionsstart':'hidden when session starts',
+  'Ange pass (körtid + extra varv)':'Set session (run time + extra laps)',
+  'Pass-längd (minuter)':'Session length (minutes)','+ ANTAL VARV (+2V)':'+ EXTRA LAPS (+2L)',
+  '🎧 Röstcoach':'🎧 Voice coach','🎧 Röstcoach (per förare)':'🎧 Voice coach (per rider)','justera ▾':'adjust ▾',
+  'Varvtid':'Lap time','Säg tid vid varje passering':'Say time at each crossing',
+  'Jämförelse':'Comparison','Läs upp en diff efter varvtiden':'Read a diff after the lap time',
+  'Jämför varv mot':'Compare lap against','Föregående varv':'Previous lap','Snabbaste varv':'Fastest lap','Fast måltid':'Fixed target time','Fast måltid (per förare)':'Fixed target time (per rider)',
+  'Måltid (används vid Fast måltid – t.ex. 1:23.4 eller 83.4)':'Target time (used with Fixed target – e.g. 1:23.4 or 83.4)',
+  'Standard-måltid (används om föraren saknar egen)':'Default target (used if rider has none)',
+  'Jämför mellantider mot':'Compare splits against','Föregående varvs samma mellantid':'Same split on previous lap','Snabbaste mellantid':'Fastest split',
+  'Nytt personbästa':'New personal best','Fira när du slår rekordet':'Celebrate when you set a record',
+  'Säg total körtid efter minuter':'Say total time after minutes',
+  // Map view
+  'Kalibrera GPS först. Rita sedan en':'Calibrate GPS first. Then draw a','röd startlinje':'red start line','och upp till':'and up to','tre mellantider':'three splits','mellantider.':'splits.',
+  'Startlinje':'Start line','+ Mellantid':'+ Split','📡 Centrera':'📡 Center','✕ Rensa allt':'✕ Clear all','💾 Spara bana':'💾 Save track','📂 Ladda bana…':'📂 Load track…',
+  '🏁 Välj cross-bana…':'🏁 Choose cross track…','🌲 Välj enduro-bana…':'🌲 Choose enduro track…',
+  '📂 Inga sparade cross-banor':'📂 No saved cross tracks','📂 Inga sparade enduro-banor':'📂 No saved enduro tracks',
+  '✓ KLAR':'✓ DONE','CROSS':'CROSS','ENDURO':'ENDURO',
+  // Coach
+  'PASS-KLOCKA':'SESSION CLOCK','Startar när första föraren passerar':'Starts when first rider crosses',
+  'Starta tränarsession':'Start coach session','Avsluta tränarsession':'End coach session','+ Lägg till förare':'+ Add rider',
+  'Använder samma startlinje som Karta-fliken':'Uses the same start line as the Map tab',
+  'Förare':'Riders','Inga förare tillagda – tryck "Lägg till förare"':'No riders added – tap "Add rider"',
+  // History
+  'SESSION':'SESSION','TRÄNARE':'COACH','Rensa historik':'Clear history','Inga sparade sessioner ännu':'No saved sessions yet',
+  'VARV':'LAPS','BÄSTA':'BEST','TOTAL':'TOTAL','öppna ▾':'open ▾','✕ Radera':'✕ Delete','RADERA ✕':'DELETE ✕',
+  // Misc
+  'Ingen startlinje – gå till':'No start line – go to'
+};
+const _origText = new WeakMap();
+function _i18nSkip(el){ return !el || (el.closest && el.closest('[data-no-i18n]')) || ['SCRIPT','STYLE','TEXTAREA'].includes(el.tagName); }
+function _walkI18n(root, lang) {
+  if(!root) return;
+  const isEN = lang==='en';
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+  let node = root.nodeType===1 ? w.currentNode : null;
+  do {
+    node = w.nextNode();
+    if(!node) break;
+    if(node.nodeType===3) {
+      const parent=node.parentElement;
+      if(_i18nSkip(parent)) continue;
+      const orig = _origText.has(node) ? _origText.get(node) : node.nodeValue;
+      const trimmed = orig.trim();
+      if(!trimmed) continue;
+      if(!_origText.has(node)) _origText.set(node, orig);
+      const tr = isEN ? I18N_EN[trimmed] : null;
+      if(tr) {
+        const lead=orig.match(/^\s*/)[0], trail=orig.match(/\s*$/)[0];
+        node.nodeValue = lead+tr+trail;
+      } else {
+        node.nodeValue = orig;
+      }
+    } else if(node.nodeType===1) {
+      if(_i18nSkip(node)) continue;
+      const tag=node.tagName;
+      if((tag==='INPUT'||tag==='TEXTAREA') && node.placeholder) {
+        const o = node.dataset.i18nPh || node.placeholder;
+        node.dataset.i18nPh = o;
+        node.placeholder = isEN && I18N_EN[o] ? I18N_EN[o] : o;
+      }
+      if(node.title) {
+        const o = node.dataset.i18nTitle || node.title;
+        node.dataset.i18nTitle = o;
+        node.title = isEN && I18N_EN[o] ? I18N_EN[o] : o;
+      }
+    }
+  } while(node);
+}
+function setLanguage(lang) {
+  state.lang = lang;
+  try { localStorage.setItem('mc_lang', lang); } catch(e){}
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-lang-opt]').forEach(b=>b.classList.toggle('active', b.dataset.langOpt===lang));
+  _walkI18n(document.body, lang);
+}
+const _i18nObs = new MutationObserver(muts=>{
+  if(state.lang==='sv') return;
+  for(const m of muts) {
+    m.addedNodes.forEach(n=>{
+      if(n.nodeType===1) _walkI18n(n, state.lang);
+      else if(n.nodeType===3 && n.parentElement && !_i18nSkip(n.parentElement)) {
+        const orig = _origText.has(n) ? _origText.get(n) : n.nodeValue;
+        const trimmed = orig.trim();
+        if(!trimmed) return;
+        if(!_origText.has(n)) _origText.set(n, orig);
+        const tr = I18N_EN[trimmed];
+        if(tr) { const lead=orig.match(/^\s*/)[0], trail=orig.match(/\s*$/)[0]; n.nodeValue = lead+tr+trail; }
+      }
+    });
+  }
+});
+_i18nObs.observe(document.body,{childList:true,subtree:true});
+setTimeout(()=>{ let l='sv'; try { l=localStorage.getItem('mc_lang')||'sv'; } catch(e){} setLanguage(l); }, 30);
 
 // Swipe-to-delete på historik-kort
 (function(){
