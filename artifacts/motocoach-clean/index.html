@@ -722,6 +722,12 @@ function triggerLapCrossing() {
 
 function toggleSession() { state.session?stopSession():startSession(); }
 function startSession() {
+  if(!state.startLine.points||state.startLine.points.length<2) {
+    showToast('Lägg först in en startlinje på kartan');
+    speak('Du måste lägga in en startlinje innan du kan starta sessionen.');
+    switchTab('map');
+    return;
+  }
   state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
   state.currentLapSplits=[]; state.previousLapSplits=[];
   state.startLine.lastSide=null; state.startLine.lastCrossTime=0;
