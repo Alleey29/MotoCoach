@@ -530,13 +530,8 @@ function speakLap(lapMs, lapNum, prevLap, prevBest) {
     if(state.comparisonMode==='best'&&prevBest!==null) parts.push(diffSpeech(lapMs-prevBest));
     else if(prevLap!==null) parts.push(diffSpeech(lapMs-prevLap));
   }
-  if(state.sessionStart) {
-    const total=Date.now()-state.sessionStart;
-    const tp=msToSpeechParts(total);
-    if(tp.m>0&&tp.s>0) parts.push(`Totalt ${tp.m} och ${tp.s}.`);
-    else if(tp.m>0) parts.push(`Totalt ${tp.m} minuter.`);
-    else parts.push(`Totalt ${tp.s} sekunder.`);
-  }
+  const totalPhrase=getTotalCalloutPhrase(Date.now());
+  if(totalPhrase) parts.push(totalPhrase);
   speakSequence(parts,700);
 }
 function showToast(msg,duration=2500) {
@@ -884,7 +879,6 @@ function recordLap(lapMs) {
   document.getElementById('sc-laps').textContent=state.lapTimes.length;
   document.getElementById('sc-best').textContent=msToDisplay(state.bestLap);
   speakLap(lapMs,lapNum,prevLap,prevBest);
-  speakTotalTimeAtLap(Date.now());
   state.previousLapSplits=completedSplits;
   state.currentLapSplits=[];
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
@@ -1189,8 +1183,8 @@ function saveSettings() {
   document.getElementById('totalCalloutInput').value=state.totalCalloutMinutes.join(',');
   showToast('✓ Inställningar sparade'); switchTab('session');
 }
-function speakTotalTimeAtLap(now) {
-  if(!state.sessionStart||!state.totalCalloutMinutes.length) return;
+function getTotalCalloutPhrase(now) {
+  if(!state.sessionStart||!state.totalCalloutMinutes.length) return null;
   const elapsedMin=(now-state.sessionStart)/60000;
   let advanced=false;
   while(state.nextTotalCalloutIndex<state.totalCalloutMinutes.length
@@ -1198,10 +1192,9 @@ function speakTotalTimeAtLap(now) {
     state.nextTotalCalloutIndex++;
     advanced=true;
   }
-  if(advanced) {
-    const rounded=Math.round(elapsedMin);
-    speak(`${rounded} minuter kört.`);
-  }
+  if(!advanced) return null;
+  const rounded=Math.round(elapsedMin);
+  return `${rounded} minuter kört.`;
 }
 
 function updateStats() {
