@@ -582,10 +582,9 @@
 
 <!-- LOCK PILL (visas när skärmen är låst) -->
 <div id="lockPill" style="display:none;position:fixed;right:14px;bottom:18px;z-index:99999;user-select:none;-webkit-user-select:none;touch-action:none">
-  <div id="lockPillTrack" style="position:relative;width:200px;height:54px;border-radius:30px;background:rgba(0,0,0,0.78);border:1px solid rgba(255,255,255,0.18);box-shadow:0 6px 18px rgba(0,0,0,0.45);overflow:hidden">
-    <div id="lockPillHint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#bbb;font-size:12px;font-weight:600;letter-spacing:0.5px;pointer-events:none">◀ SVEP FÖR ATT LÅSA UPP</div>
-    <div id="lockPillKnob" style="position:absolute;top:4px;right:4px;width:46px;height:46px;border-radius:50%;background:#dc2626;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,0.5);transition:transform 0.18s">🔒</div>
-  </div>
+  <div id="lockPillTrail" style="position:fixed;right:30px;bottom:18px;width:4px;height:0;border-radius:3px;background:linear-gradient(to top, rgba(220,38,38,0.85), rgba(220,38,38,0.15));pointer-events:none;transition:height 0.18s;z-index:99998"></div>
+  <div id="lockPillHint" style="position:fixed;right:80px;bottom:32px;color:#bbb;font-size:11px;font-weight:600;letter-spacing:0.6px;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,0.7);background:rgba(0,0,0,0.55);padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);transition:opacity 0.18s">▲ DRA UPP FÖR ATT LÅSA UPP</div>
+  <div id="lockPillKnob" style="position:relative;width:54px;height:54px;border-radius:50%;background:#dc2626;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;box-shadow:0 4px 14px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.12) inset;transition:transform 0.18s, box-shadow 0.18s">🔒</div>
 </div>
 
 <!-- RE-LOCK KNAPP (visas under aktiv session när skärmen är upplåst) -->
@@ -2571,27 +2570,31 @@ document.addEventListener('touchend', e=>{
   }
   _lockTouch=null;
 }, true);
-// Svep låsknappen åt vänster för att låsa upp
+// Dra låsknappen uppåt (halva skärmen) för att låsa upp
 (function(){
-  let dragging=false, startX=0, dx=0;
-  const MAX=146; // 200 - 46 - 4*2
+  let dragging=false, startY=0, dy=0, MAX=400;
   function onStart(e) {
     const knob=document.getElementById('lockPillKnob');
     if(!knob || !state.locked) return;
     const tgt=e.target.closest('#lockPill'); if(!tgt) return;
     dragging=true;
+    MAX = Math.max(200, Math.round(window.innerHeight * 0.5));
     const p=e.touches?e.touches[0]:e;
-    startX=p.clientX; dx=0;
+    startY=p.clientY; dy=0;
     knob.style.transition='none';
+    const trail=document.getElementById('lockPillTrail');
+    if(trail) trail.style.transition='none';
   }
   function onMove(e) {
     if(!dragging) return;
     const p=e.touches?e.touches[0]:e;
-    dx = Math.min(0, Math.max(-MAX, p.clientX-startX));
+    dy = Math.min(0, Math.max(-MAX, p.clientY-startY));
     const knob=document.getElementById('lockPillKnob');
-    if(knob) knob.style.transform=`translateX(${dx}px)`;
+    if(knob) knob.style.transform=`translateY(${dy}px)`;
     const hint=document.getElementById('lockPillHint');
-    if(hint) hint.style.opacity = String(1 - Math.abs(dx)/MAX);
+    if(hint) hint.style.opacity = String(1 - Math.abs(dy)/MAX);
+    const trail=document.getElementById('lockPillTrail');
+    if(trail) trail.style.height = Math.abs(dy) + 'px';
     e.preventDefault && e.preventDefault();
   }
   function onEnd() {
@@ -2599,15 +2602,19 @@ document.addEventListener('touchend', e=>{
     dragging=false;
     const knob=document.getElementById('lockPillKnob');
     const hint=document.getElementById('lockPillHint');
+    const trail=document.getElementById('lockPillTrail');
     if(knob) knob.style.transition='transform 0.18s';
-    if(Math.abs(dx) > MAX*0.7) {
+    if(trail) trail.style.transition='height 0.18s';
+    if(Math.abs(dy) >= MAX) {
       unlockScreen();
       if(hint) hint.style.opacity='1';
+      if(trail) trail.style.height='0';
     } else {
-      if(knob) knob.style.transform='translateX(0)';
+      if(knob) knob.style.transform='translateY(0)';
       if(hint) hint.style.opacity='1';
+      if(trail) trail.style.height='0';
     }
-    dx=0;
+    dy=0;
   }
   document.addEventListener('touchstart', onStart, {passive:true, capture:true});
   document.addEventListener('touchmove', onMove, {passive:false, capture:true});
