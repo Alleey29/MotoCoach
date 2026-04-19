@@ -53,6 +53,12 @@
   .sc-val { font-family:var(--font-mono); font-size:16px; color:var(--text); }
   .sc-val.green { color:var(--green); }
   .sc-val.orange { color:var(--accent); }
+  .session-meta { padding:12px 16px 4px; display:grid; grid-template-columns:1fr 1fr; gap:10px; flex-shrink:0; }
+  .meta-field { display:flex; flex-direction:column; gap:5px; }
+  .meta-label { font-family:var(--font-mono); font-size:9px; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; }
+  .meta-input { background:var(--surface); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:10px 12px; font-family:var(--font-body); font-weight:600; font-size:13px; outline:none; transition:border-color .15s, background .15s; width:100%; box-sizing:border-box; }
+  .meta-input:focus { border-color:var(--accent); background:var(--surface2); }
+  .meta-input::placeholder { color:#555; font-weight:500; }
   .session-controls { padding:12px 16px; display:flex; gap:10px; flex-shrink:0; border-bottom:1px solid var(--border); }
   .btn { flex:1; padding:15px 10px; border-radius:8px; border:none; font-family:var(--font-body); font-weight:700; font-size:13px; letter-spacing:1.2px; text-transform:uppercase; cursor:pointer; transition:all 0.15s; }
   .btn-start { background:var(--accent); color:#000; }
@@ -182,6 +188,16 @@
     <div class="stat-cell"><div class="sc-label">Varv</div><div class="sc-val orange" id="sc-laps">0</div></div>
     <div class="stat-cell"><div class="sc-label">Bästa</div><div class="sc-val green" id="sc-best">—</div></div>
     <div class="stat-cell"><div class="sc-label">Snitt</div><div class="sc-val" id="sc-avg">—</div></div>
+  </div>
+  <div class="session-meta">
+    <div class="meta-field">
+      <label class="meta-label">🏷️ SESSION</label>
+      <input class="meta-input" type="text" id="sessionNameTop" placeholder="Ex: Träning kväll" maxlength="40">
+    </div>
+    <div class="meta-field">
+      <label class="meta-label">📍 BANA</label>
+      <input class="meta-input" type="text" id="trackNameTop" placeholder="Ex: Huskvarna MX" maxlength="40">
+    </div>
   </div>
   <div class="session-controls">
     <button class="btn btn-start" id="mainBtn" onclick="toggleSession()">STARTA SESSION</button>
@@ -608,14 +624,15 @@ function saveSessionToHistory() {
   const pad=n=>String(n).padStart(2,'0');
   const dateStr=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const timeStr=`${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const track=(document.getElementById('trackNameInput')?.value||state.trackName||'Okänd bana').trim()||'Okänd bana';
+  const track=(document.getElementById('trackNameTop')?.value||document.getElementById('trackNameInput')?.value||state.trackName||'Okänd bana').trim()||'Okänd bana';
+  const sessionName=(document.getElementById('sessionNameTop')?.value||'').trim();
   const all=loadHistory();
   const sameDay=all.filter(s=>s.dateStr===dateStr).length;
   const dayNumber=sameDay+1;
   const laps=state.lapTimes.slice();
   const best=Math.min(...laps);
   const avg=Math.round(laps.reduce((a,b)=>a+b,0)/laps.length);
-  const entry={ id:'s'+now, ts:now, dateStr, timeStr, track, dayNumber, laps, best, avg };
+  const entry={ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, best, avg };
   all.push(entry);
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
 }
@@ -641,6 +658,7 @@ function renderHistory() {
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
         <div>
           <div style="font-family:var(--font-display);font-size:18px;letter-spacing:1.5px;color:var(--text);">${s.track}</div>
+          ${s.sessionName?`<div style="font-size:12px;color:var(--accent);font-weight:600;margin-top:1px;">${s.sessionName}</div>`:''}
           <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:1px;margin-top:2px;">${s.dateStr} · ${s.timeStr} · PASS ${s.dayNumber}</div>
         </div>
         <button onclick="deleteHistoryEntry('${s.id}')" style="background:transparent;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:0 4px;">✕</button>
