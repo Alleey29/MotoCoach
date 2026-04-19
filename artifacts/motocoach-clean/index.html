@@ -445,7 +445,7 @@ const sectorColors=['#0ea5e9','#15803d','#f59e0b'];
 const state = {
   session:false, waitingForFirstCrossing:false, lapTimes:[], bestLap:null, lapStart:null, sessionStart:null,
   timerInterval:null, trackName:'', comparisonMode:'previous',
-  totalCalloutMinutes:[10,15,20,25], totalCalloutTimers:[],
+  totalCalloutMinutes:[10,15,20,25], nextTotalCalloutIndex:0,
   lastPos:null, gpsWatcher:null, gpsStarted:false, gpsSampleCount:0, lastGPSTime:null, wakeLock:null,
   gpsCalibrated:false, gpsCalibPrecision:null,
   startLine:{points:[], active:false, lastSide:null, lastCrossTime:0},
@@ -530,7 +530,21 @@ function speakLap(lapMs, lapNum, prevLap, prevBest) {
     if(state.comparisonMode==='best'&&prevBest!==null) parts.push(diffSpeech(lapMs-prevBest));
     else if(prevLap!==null) parts.push(diffSpeech(lapMs-prevLap));
   }
+  const totalPhrase=getTotalCalloutPhrase(Date.now());
+  if(totalPhrase) parts.push(totalPhrase);
   speakSequence(parts,700);
+}
+function getTotalCalloutPhrase(now) {
+  if(!state.sessionStart||!state.totalCalloutMinutes.length) return null;
+  const elapsedMin=(now-state.sessionStart)/60000;
+  let advanced=false;
+  while(state.nextTotalCalloutIndex<state.totalCalloutMinutes.length
+        && elapsedMin>=state.totalCalloutMinutes[state.nextTotalCalloutIndex]) {
+    state.nextTotalCalloutIndex++;
+    advanced=true;
+  }
+  if(!advanced) return null;
+  return `Totaltid ${Math.round(elapsedMin)} minuter.`;
 }
 function showToast(msg,duration=2500) {
   const t=document.getElementById('toast');
@@ -745,21 +759,7 @@ function startActiveTiming(now=Date.now()) {
   state.startLine.lastCrossTime=now;
   state.currentLapSplits=[];
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
-  scheduleTotalCallouts();
   speak('Tidtagning startad.'); showToast('✓ Tidtagning startad');
-}
-function scheduleTotalCallouts() {
-  clearTotalCallouts();
-  if(!state.sessionStart||!state.totalCalloutMinutes.length) return;
-  state.totalCalloutTimers=state.totalCalloutMinutes.map(min=>{
-    const delay=min*60000-(Date.now()-state.sessionStart);
-    if(delay<=0) return null;
-    return setTimeout(()=>{ if(state.session) speak(`Totaltid ${min} minuter.`); }, delay);
-  }).filter(Boolean);
-}
-function clearTotalCallouts() {
-  if(state.totalCalloutTimers) state.totalCalloutTimers.forEach(t=>clearTimeout(t));
-  state.totalCalloutTimers=[];
 }
 function ensureSessionMeta() {
   const trackEl=document.getElementById('trackNameTop');
@@ -783,7 +783,6 @@ function ensureSessionMeta() {
 function stopSession() {
   const meta=ensureSessionMeta();
   state.session=false; state.waitingForFirstCrossing=false;
-  clearTotalCallouts();
   releaseWakeLock();
   const dbg=document.getElementById('crossDebug'); if(dbg) dbg.style.display='none';
   clearInterval(state.timerInterval);
