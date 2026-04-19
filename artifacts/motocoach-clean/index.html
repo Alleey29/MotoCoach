@@ -469,7 +469,7 @@ const state = {
   lastPos:null, gpsWatcher:null, gpsStarted:false, gpsSampleCount:0, lastGPSTime:null, wakeLock:null,
   gpsCalibrated:false, gpsCalibPrecision:null,
   startLine:{points:[], active:false, lastSide:null, lastCrossTime:0},
-  splitLines:[], currentSplitPoints:[], currentLapSplits:[], previousLapSplits:[],
+  splitLines:[], currentSplitPoints:[], currentLapSplits:[], previousLapSplits:[], lapSplits:[],
   drawMode:null, crossCooldown:15000, splitCrossCooldown:8000,
   calibrating:false, calibSamples:[],
   selectedLine:null
@@ -836,7 +836,7 @@ function startSession() {
     switchTab('map');
     return;
   }
-  state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
+  state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.lapSplits=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
   state.recordedPath=[]; state.sessionRunStart=Date.now();
   const sel=document.getElementById('bikeSelectTop'); if(sel) state.selectedBikeId=sel.value||state.selectedBikeId||null;
   state.currentLapSplits=[]; state.previousLapSplits=[];
@@ -947,6 +947,8 @@ function saveSessionToHistory(meta) {
   const all=loadHistory();
   const dayNumber=all.filter(s=>s.dateStr===dateStr).length+1;
   const laps=state.lapTimes.slice();
+  const lapSplits=state.lapSplits.slice().map(arr=>Array.isArray(arr)?arr.slice():[]);
+  const splitCount=state.splitLines.length;
   const best=laps.length?Math.min(...laps):null;
   const avg=laps.length?Math.round(laps.reduce((a,b)=>a+b,0)/laps.length):null;
   const totalMs=laps.reduce((a,b)=>a+b,0);
@@ -954,7 +956,7 @@ function saveSessionToHistory(meta) {
   const bike=state.profile.bikes.find(b=>b.id===state.selectedBikeId);
   const bikeName=bike?bike.name:null;
   const runMs=meta&&meta.runMs!=null?meta.runMs:null;
-  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, best, avg, totalMs, snapshot, bikeName, runMs });
+  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, lapSplits, splitCount, best, avg, totalMs, snapshot, bikeName, runMs });
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
 }
 function loadHistory() { try { return JSON.parse(localStorage.getItem('mc_sessions')||'[]'); } catch(e){ return []; } }
@@ -963,9 +965,17 @@ function renderHistory() {
   const all=loadHistory().sort((a,b)=>b.ts-a.ts);
   if(!all.length) { list.innerHTML=`<div class="empty-state">Inga sparade sessioner ännu</div>`; return; }
   list.innerHTML=all.map(s=>{
+    const splitsArr=s.lapSplits||[];
+    const splitN=s.splitCount||0;
     const lapsHtml=s.laps.map((t,i)=>{
       const isBest=t===s.best;
-      return `<div class="hist-lap-row ${isBest?'best':''}"><span>Varv ${i+1}${isBest?' ★':''}</span><span>${msToDisplay(t)}</span></div>`;
+      const splits=splitsArr[i]||[];
+      const prevSplits=i>0?(splitsArr[i-1]||[]):[];
+      const splitRow=renderSplitsRow(splits, prevSplits, splitN);
+      return `<div class="hist-lap-row ${isBest?'best':''}" style="display:block">
+        <div style="display:flex;justify-content:space-between"><span>Varv ${i+1}${isBest?' ★':''}</span><span>${msToDisplay(t)}</span></div>
+        ${splitRow}
+      </div>`;
     }).join('');
     return `<div class="history-card">
       <div class="hist-head">
@@ -1028,6 +1038,7 @@ function recordLap(lapMs) {
   const isPB=!state.bestLap||lapMs<state.bestLap;
   if(isPB) state.bestLap=lapMs;
   state.lapTimes.push(lapMs);
+  state.lapSplits.push(completedSplits);
   const el=document.getElementById('bigTimer');
   el.className='big-time '+(isPB&&lapNum>1?'flash-green':'flash-red');
   setTimeout(()=>{ if(state.session) el.className='big-time running'; },1200);
@@ -1064,13 +1075,40 @@ function renderLapList() {
     const i=state.lapTimes.length-ri-1, isBest=t===minT&&state.lapTimes.length>1;
     const delta=i>0?t-state.lapTimes[i-1]:null;
     const cls=['lap-row',isBest?'is-best':'',ri===0?'is-new':''].filter(Boolean).join(' ');
+    const splits=state.lapSplits[i]||[];
+    const prevSplits=i>0?(state.lapSplits[i-1]||[]):[];
+    const splitHtml=renderSplitsRow(splits, prevSplits, state.splitLines.length);
     return `<div class="${cls}">
-      <span class="lap-num">#${i+1}</span>
-      <span class="lap-time">${msToDisplay(t)}</span>
-      ${delta!==null?`<span class="lap-delta ${delta<0?'faster':'slower'}">${msToSignedSeconds(delta)}s</span>`:'<span></span>'}
-      ${isBest?'<span class="lap-badge">BÄSTA</span>':'<span></span>'}
+      <div style="display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center">
+        <span class="lap-num">#${i+1}</span>
+        <span class="lap-time">${msToDisplay(t)}</span>
+        ${delta!==null?`<span class="lap-delta ${delta<0?'faster':'slower'}">${msToSignedSeconds(delta)}s</span>`:'<span></span>'}
+        ${isBest?'<span class="lap-badge">BÄSTA</span>':'<span></span>'}
+      </div>
+      ${splitHtml}
     </div>`;
   }).join('');
+}
+function renderSplitsRow(splits, prev, expected) {
+  const n=Math.max(expected||0, splits.length);
+  if(!n) return '';
+  const cells=[];
+  for(let k=0;k<n;k++) {
+    const s=splits[k];
+    if(s==null) {
+      cells.push(`<div style="font-size:11px;color:var(--text-2);padding:4px 8px;border:1px dashed var(--border);border-radius:6px;text-align:center"><span style="color:${sectorColors[k]||'#888'};font-weight:700">M${k+1}</span> –</div>`);
+      continue;
+    }
+    const p=prev[k];
+    let deltaHtml='';
+    if(p!=null) {
+      const d=s-p;
+      const cls=d<0?'faster':'slower';
+      deltaHtml=`<span class="lap-delta ${cls}" style="font-size:10px;margin-left:4px">${msToSignedSeconds(d)}</span>`;
+    }
+    cells.push(`<div style="font-size:11px;padding:4px 8px;background:var(--surface-2);border-radius:6px;text-align:center;font-family:var(--mono)"><span style="color:${sectorColors[k]||'#888'};font-weight:700;font-family:inherit">M${k+1}</span> ${msToDisplay(s)}${deltaHtml}</div>`);
+  }
+  return `<div style="display:grid;grid-template-columns:repeat(${n},1fr);gap:6px;margin-top:6px">${cells.join('')}</div>`;
 }
 
 // ─────────────── KARTA ───────────────
