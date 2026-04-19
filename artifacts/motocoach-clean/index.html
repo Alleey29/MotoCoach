@@ -1723,7 +1723,11 @@ function getTotalCalloutPhrase(now) {
   }
   if(!advanced) return null;
   const rounded=Math.round(elapsedMin);
-  return `Totaltid ${rounded} minuter.`;
+  return `Totaltid ${formatMinutesPhrase(rounded)}.`;
+}
+function formatMinutesPhrase(n) {
+  if(n===1) return 'en minut';
+  return `${n} minuter`;
 }
 
 function updateStats() {
@@ -2193,7 +2197,7 @@ function riderManualLap(id) {
       while(r.nextTotalCalloutIndex<cfg.total.length && elapsedMin>=cfg.total[r.nextTotalCalloutIndex]) {
         r.nextTotalCalloutIndex++; advanced=true;
       }
-      if(advanced) parts.push(`Totaltid ${Math.round(elapsedMin)} minuter.`);
+      if(advanced) parts.push(`Totaltid ${formatMinutesPhrase(Math.round(elapsedMin))}.`);
     }
   }
 
