@@ -324,6 +324,9 @@
     <div class="line-dot unset" id="lineDot"></div>
     <div class="line-text" id="lineText">Ingen startlinje – gå till <strong>Karta</strong></div>
   </div>
+  <div class="line-status" id="crossDebug" style="display:none;font-family:var(--mono);font-size:11px;">
+    <span id="crossDebugText">–</span>
+  </div>
 
   <div class="lap-section-title">Varvtider</div>
   <div id="lapList"><div class="empty-state">Starta en session för att börja mäta</div></div>
@@ -589,20 +592,29 @@ function distToSegment(lat,lng,p1,p2) {
   const nL=p1.lat+t*C, nLn=p1.lng+t*D;
   return getDistanceMeters(lat,lng,nL,nLn);
 }
+function updateCrossDebug(info) {
+  const box=document.getElementById('crossDebug'), txt=document.getElementById('crossDebugText');
+  if(!box||!txt) return;
+  if(!info) { box.style.display='none'; return; }
+  box.style.display='flex'; txt.textContent=info;
+}
 function checkStartLineCrossing(lat,lng) {
   if(state.startLine.points.length<2) return;
   const now=Date.now();
-  if(now-state.startLine.lastCrossTime<state.crossCooldown) return;
   const p1=state.startLine.points[0], p2=state.startLine.points[1];
   const dist=distToSegment(lat,lng,p1,p2);
   const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
   const corridor=adaptiveCorridor(8);
+  const cooldownLeft=Math.max(0, state.crossCooldown - (now - state.startLine.lastCrossTime));
+  updateCrossDebug(`d=${dist.toFixed(1)}m  korr=${corridor.toFixed(0)}m  sida:${side>0?'+':side<0?'-':'0'}  förra:${state.startLine.lastSide==null?'–':state.startLine.lastSide>0?'+':'-'}${cooldownLeft>0?'  cd='+(cooldownLeft/1000).toFixed(1)+'s':''}`);
+  if(cooldownLeft>0) { if(side!==0) { state.startLine.lastSide=side; state.startLine.lastDist=dist; } return; }
   // Reset side tracking if too far from line
   if(dist>60) { state.startLine.lastSide=null; state.startLine.lastDist=null; return; }
   if(state.startLine.lastSide!==null && side!==0 && side!==state.startLine.lastSide) {
     const minDist=Math.min(dist, state.startLine.lastDist!=null?state.startLine.lastDist:Infinity);
     if(minDist<=corridor) {
       state.startLine.lastCrossTime=now;
+      updateCrossDebug(`✓ PASSERING! d=${dist.toFixed(1)}m`);
       triggerLapCrossing();
     }
   }
@@ -679,6 +691,7 @@ function startActiveTiming(now=Date.now()) {
 }
 function stopSession() {
   state.session=false; state.waitingForFirstCrossing=false;
+  updateCrossDebug(null);
   clearInterval(state.timerInterval);
   const btn=document.getElementById('mainBtn');
   btn.textContent='Starta session'; btn.className='btn btn-start';
