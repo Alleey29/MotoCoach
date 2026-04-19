@@ -587,7 +587,7 @@ function setGPSStatus(s,text) {
 
 function adaptiveCorridor(baseM) {
   const acc=state.lastPos?state.lastPos.coords.accuracy:0;
-  return Math.max(baseM, Math.min(40, acc + 4));
+  return Math.max(baseM, Math.min(25, acc + 3));
 }
 function distToInfiniteLine(lat,lng,p1,p2) {
   // Perpendicular distance to infinite line through p1-p2 (extends past endpoints)
@@ -708,7 +708,7 @@ function startSession() {
   state.startLine.lastSide=null; state.startLine.lastCrossTime=0;
   state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
   const btn=document.getElementById('mainBtn');
-  btn.textContent='Stoppa session'; btn.className='btn btn-stop';
+  btn.textContent='Avsluta session'; btn.className='btn btn-stop';
   document.getElementById('manualBtn').disabled=false;
   state.timerInterval=setInterval(updateTimer,100);
   document.getElementById('bigTimer').textContent='00:00.0';
@@ -753,9 +753,11 @@ function stopSession() {
   document.getElementById('bigTimer').className='big-time';
   if(state.lapTimes.length>0) {
     speak(`Session avslutad. ${state.lapTimes.length} varv. Bästa ${msToDisplay(state.bestLap)}`);
-    saveSessionToHistory();
+  } else {
+    speak('Session avslutad.');
   }
-  showToast(`Session klar – ${state.lapTimes.length} varv`);
+  saveSessionToHistory();
+  showToast(`Session sparad – ${state.lapTimes.length} varv`);
   updateStats();
 }
 
