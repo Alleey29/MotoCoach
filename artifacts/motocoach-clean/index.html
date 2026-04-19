@@ -155,6 +155,8 @@
 
   .lap-section-title { font-size:10px; font-weight:600; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; margin:6px 0 8px; padding-left:2px; }
   .lap-row { display:grid; grid-template-columns:32px 1fr auto auto; gap:12px; align-items:center; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:6px; transition:all 0.2s; }
+  .lap-row.is-faster { background:rgba(22,163,74,0.18); border-color:rgba(22,163,74,0.55); }
+  .lap-row.is-slower { background:rgba(220,38,38,0.15); border-color:rgba(220,38,38,0.5); }
   .lap-row.is-best { border-color:var(--green); background:var(--green-soft); }
   .lap-row.is-new { animation:newLap 0.6s ease; }
   @keyframes newLap { 0%{transform:translateY(-6px); opacity:0;} 100%{transform:translateY(0); opacity:1;} }
@@ -341,6 +343,8 @@
       <div class="toggle-row"><div><div class="toggle-label">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="v-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
       <div class="field-label">Jämför mot</div>
       <select class="field-input" id="comparisonModeInput"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option></select>
+      <div class="field-label">Måltid (valfri – t.ex. 1:23.4 eller 83.4)</div>
+      <input class="field-input" type="text" id="targetLapInput" value="" placeholder="lämna tom för att jämföra mot varv">
       <div class="toggle-row"><div><div class="toggle-label">Nytt personbästa</div><div class="toggle-sub">Fira när du slår rekordet</div></div><label class="toggle"><input type="checkbox" id="v-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
       <div class="field-label">Säg total körtid efter minuter</div>
       <input class="field-input" type="text" id="totalCalloutInput" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
@@ -465,6 +469,8 @@
       <div class="toggle-row"><div><div class="toggle-label">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="cv-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
       <div class="field-label">Jämför mot</div>
       <select class="field-input" id="cv-comparisonMode"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option></select>
+      <div class="field-label">Måltid (valfri – t.ex. 1:23.4 eller 83.4)</div>
+      <input class="field-input" type="text" id="cv-targetLap" value="" placeholder="lämna tom för att jämföra mot varv">
       <div class="field-label">Säg total körtid efter minuter</div>
       <input class="field-input" type="text" id="cv-totalCallout" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
     </div>
@@ -644,9 +650,13 @@ function speakLap(lapMs, lapNum, prevLap, prevBest) {
   const parts=[];
   if(document.getElementById('v-laptime').checked)
     parts.push(m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`);
-  if(document.getElementById('v-delta').checked && lapNum>1) {
-    if(state.comparisonMode==='best'&&prevBest!==null) parts.push(diffSpeech(lapMs-prevBest));
-    else if(prevLap!==null) parts.push(diffSpeech(lapMs-prevLap));
+  if(document.getElementById('v-delta').checked) {
+    const tgt=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
+    if(tgt!==null) parts.push(diffSpeech(lapMs-tgt));
+    else if(lapNum>1) {
+      if(state.comparisonMode==='best'&&prevBest!==null) parts.push(diffSpeech(lapMs-prevBest));
+      else if(prevLap!==null) parts.push(diffSpeech(lapMs-prevLap));
+    }
   }
   const totalPhrase=getTotalCalloutPhrase(Date.now());
   if(totalPhrase) parts.push(totalPhrase);
@@ -1197,10 +1207,13 @@ function renderLapList() {
     return;
   }
   const minT=Math.min(...state.lapTimes);
+  const tgt=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
   list.innerHTML=[...state.lapTimes].reverse().map((t,ri)=>{
     const i=state.lapTimes.length-ri-1, isBest=t===minT&&state.lapTimes.length>1;
-    const delta=i>0?t-state.lapTimes[i-1]:null;
-    const cls=['lap-row',isBest?'is-best':'',ri===0?'is-new':''].filter(Boolean).join(' ');
+    const ref = tgt!==null ? tgt : (i>0?state.lapTimes[i-1]:null);
+    const delta = ref!==null ? t-ref : null;
+    const speed = delta===null ? '' : (delta<0?'is-faster':'is-slower');
+    const cls=['lap-row',isBest?'is-best':speed,ri===0?'is-new':''].filter(Boolean).join(' ');
     const splits=state.lapSplits[i]||[];
     const prevSplits=i>0?(state.lapSplits[i-1]||[]):[];
     const splitHtml=renderSplitsRow(splits, prevSplits, state.splitLines.length);
@@ -1500,12 +1513,13 @@ function saveSettings() { showToast('✓ Sparat'); switchTab('session'); }
 function snapshotSessionVoice() {
   state.comparisonMode=document.getElementById('comparisonModeInput')?.value||'previous';
   state.totalCalloutMinutes=parseTotalCalloutMinutes(document.getElementById('totalCalloutInput')?.value||'');
+  state.targetLap=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
 }
 function loadSessionVoice() {
   let v={}; try { v=JSON.parse(localStorage.getItem('mc_voice_session')||'{}'); } catch(e){}
   const set=(id,prop,def)=>{ const el=document.getElementById(id); if(!el) return; if(el.type==='checkbox') el.checked=v[prop]!==undefined?!!v[prop]:def; else el.value=v[prop]!==undefined?v[prop]:def; };
   set('v-laptime','laptime',true); set('v-delta','delta',true); set('v-pb','pb',true);
-  set('comparisonModeInput','cmp','previous'); set('totalCalloutInput','total','10,15,20,25');
+  set('comparisonModeInput','cmp','previous'); set('totalCalloutInput','total','10,15,20,25'); set('targetLapInput','target','');
 }
 function saveSessionVoice() {
   const v={
@@ -1513,7 +1527,8 @@ function saveSessionVoice() {
     delta:document.getElementById('v-delta')?.checked,
     pb:document.getElementById('v-pb')?.checked,
     cmp:document.getElementById('comparisonModeInput')?.value,
-    total:document.getElementById('totalCalloutInput')?.value
+    total:document.getElementById('totalCalloutInput')?.value,
+    target:document.getElementById('targetLapInput')?.value
   };
   try { localStorage.setItem('mc_voice_session', JSON.stringify(v)); } catch(e){}
 }
@@ -1521,21 +1536,22 @@ function loadCoachVoice() {
   let v={}; try { v=JSON.parse(localStorage.getItem('mc_voice_coach')||'{}'); } catch(e){}
   const set=(id,prop,def)=>{ const el=document.getElementById(id); if(!el) return; if(el.type==='checkbox') el.checked=v[prop]!==undefined?!!v[prop]:def; else el.value=v[prop]!==undefined?v[prop]:def; };
   set('cv-laptime','laptime',true); set('cv-delta','delta',true);
-  set('cv-comparisonMode','cmp','previous'); set('cv-totalCallout','total','10,15,20,25');
+  set('cv-comparisonMode','cmp','previous'); set('cv-totalCallout','total','10,15,20,25'); set('cv-targetLap','target','');
 }
 function saveCoachVoice() {
   const v={
     laptime:document.getElementById('cv-laptime')?.checked,
     delta:document.getElementById('cv-delta')?.checked,
     cmp:document.getElementById('cv-comparisonMode')?.value,
-    total:document.getElementById('cv-totalCallout')?.value
+    total:document.getElementById('cv-totalCallout')?.value,
+    target:document.getElementById('cv-targetLap')?.value
   };
   try { localStorage.setItem('mc_voice_coach', JSON.stringify(v)); } catch(e){}
 }
 document.addEventListener('change', e=>{
   if(!e.target||!e.target.id) return;
-  if(['v-laptime','v-delta','v-pb','comparisonModeInput','totalCalloutInput'].includes(e.target.id)) saveSessionVoice();
-  if(['cv-laptime','cv-delta','cv-comparisonMode','cv-totalCallout'].includes(e.target.id)) saveCoachVoice();
+  if(['v-laptime','v-delta','v-pb','comparisonModeInput','totalCalloutInput','targetLapInput'].includes(e.target.id)) { saveSessionVoice(); renderLaps&&renderLaps(); }
+  if(['cv-laptime','cv-delta','cv-comparisonMode','cv-totalCallout','cv-targetLap'].includes(e.target.id)) { saveCoachVoice(); renderCoachView&&renderCoachView(); }
 });
 setTimeout(()=>{ loadSessionVoice(); loadCoachVoice(); },10);
 function getTotalCalloutPhrase(now) {
@@ -1907,11 +1923,21 @@ function saveCoachSessionToHistory() {
   });
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
 }
+function parseTargetLap(str) {
+  if(!str) return null;
+  str=String(str).trim().replace(',','.');
+  if(!str) return null;
+  let m;
+  if((m=str.match(/^(\d+):(\d+(?:\.\d+)?)$/))) return (parseInt(m[1],10)*60+parseFloat(m[2]))*1000;
+  if((m=str.match(/^(\d+(?:\.\d+)?)$/))) return parseFloat(m[1])*1000;
+  return null;
+}
 function getCoachVoiceCfg() {
   return {
     laptime:document.getElementById('cv-laptime')?.checked!==false,
     delta:document.getElementById('cv-delta')?.checked!==false,
     cmp:document.getElementById('cv-comparisonMode')?.value||'previous',
+    target:parseTargetLap(document.getElementById('cv-targetLap')?.value||''),
     total:parseTotalCalloutMinutes(document.getElementById('cv-totalCallout')?.value||'')
   };
 }
@@ -1949,9 +1975,12 @@ function riderManualLap(id) {
   const {m,s}=msToSpeechParts(lapMs);
   const lapPart = m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`;
   let deltaPart=null;
-  if(cfg.delta && lapNum>1) {
-    if(cfg.cmp==='best' && prevBest!==null) deltaPart=diffSpeech(lapMs-prevBest);
-    else if(prevLap!==null) deltaPart=diffSpeech(lapMs-prevLap);
+  if(cfg.delta) {
+    if(cfg.target!==null) deltaPart=diffSpeech(lapMs-cfg.target);
+    else if(lapNum>1) {
+      if(cfg.cmp==='best' && prevBest!==null) deltaPart=diffSpeech(lapMs-prevBest);
+      else if(prevLap!==null) deltaPart=diffSpeech(lapMs-prevLap);
+    }
   }
 
   // Extra-varv-kaskad: ledaren leder, övriga matchar på sin nästa passering
@@ -2093,6 +2122,7 @@ function renderCoachView() {
   }
   if(!list) return;
   if(!coachState.riders.length) { list.innerHTML='<div class="empty-state">Inga förare tillagda – tryck "Lägg till förare"</div>'; return; }
+  const coachTgt=parseTargetLap(document.getElementById('cv-targetLap')?.value||'');
   list.innerHTML=coachState.riders.map(r=>{
     const laps=r.lapTimes;
     const best=r.bestLap;
@@ -2131,9 +2161,18 @@ function renderCoachView() {
         </div>
       </div>
       <button class="btn ${coachState.session?(r.waiting?'btn-start':'btn-secondary'):'btn-secondary'}" style="width:100%;padding:10px;font-size:13px" ${coachState.session?'':'disabled'} onclick="riderManualLap('${r.id}')">${lapBtnLabel}</button>
-      ${laps.length?`<details style="margin-top:8px"><summary style="font-size:12px;color:var(--text-2);cursor:pointer">Varvtider (${laps.length})</summary>
+      ${laps.length?`<details style="margin-top:8px" open><summary style="font-size:12px;color:var(--text-2);cursor:pointer">Varvtider (${laps.length})</summary>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px">
-          ${laps.map((t,i)=>{const isBest=t===best;return `<div style="background:${isBest?'rgba(22,163,74,0.15)':'var(--surface)'};border:1px solid ${isBest?'#16a34a':'var(--border)'};border-radius:6px;padding:4px;text-align:center;font-family:var(--mono);font-size:11px"><div style="font-size:9px;color:var(--text-2)">#${i+1}</div>${msToDisplay(t)}</div>`}).join('')}
+          ${laps.map((t,i)=>{
+            const isBest=t===best && laps.length>1;
+            const ref = coachTgt!==null ? coachTgt : (i>0?laps[i-1]:null);
+            const dl = ref!==null ? t-ref : null;
+            let bg='var(--surface)', bd='var(--border)';
+            if(isBest) { bg='rgba(22,163,74,0.25)'; bd='#16a34a'; }
+            else if(dl!==null && dl<0) { bg='rgba(22,163,74,0.18)'; bd='rgba(22,163,74,0.55)'; }
+            else if(dl!==null && dl>0) { bg='rgba(220,38,38,0.15)'; bd='rgba(220,38,38,0.55)'; }
+            return `<div style="background:${bg};border:1px solid ${bd};border-radius:6px;padding:4px;text-align:center;font-family:var(--mono);font-size:11px"><div style="font-size:9px;color:var(--text-2)">#${i+1}</div>${msToDisplay(t)}</div>`;
+          }).join('')}
         </div></details>`:''}
     </div>`;
   }).join('');
