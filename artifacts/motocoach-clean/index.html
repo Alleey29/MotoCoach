@@ -313,7 +313,8 @@
     </div>
     <div class="meta-field">
       <label>Bana</label>
-      <input class="meta-input" type="text" id="trackNameTop" placeholder="Huskvarna MX" maxlength="40">
+      <div class="meta-input" id="trackNameDisplay" style="display:flex;align-items:center;color:var(--text-2);font-style:italic">Ingen bana laddad</div>
+      <input type="hidden" id="trackNameTop">
     </div>
     <div class="meta-field">
       <label>Motorcykel</label>
@@ -833,6 +834,14 @@ function renderTrackSnapshot(path, startLine, splitLines) {
   });
   try { return c.toDataURL('image/jpeg',0.7); } catch(e) { return null; }
 }
+function setSessionTrackName(name) {
+  const hidden=document.getElementById('trackNameTop'); if(hidden) hidden.value=name||'';
+  const disp=document.getElementById('trackNameDisplay');
+  if(disp) {
+    if(name) { disp.textContent=name; disp.style.fontStyle='normal'; disp.style.color='var(--text)'; }
+    else { disp.textContent='Ingen bana laddad'; disp.style.fontStyle='italic'; disp.style.color='var(--text-2)'; }
+  }
+}
 function loadTracks() { try { return JSON.parse(localStorage.getItem('mc_tracks')||'[]'); } catch(e){ return []; } }
 function saveTracks(arr) { try { localStorage.setItem('mc_tracks', JSON.stringify(arr)); } catch(e){} }
 function saveCurrentTrackPreset() {
@@ -869,6 +878,8 @@ function applyTrackPreset(t) {
   state.startLine={points:t.startLine.points.map(p=>({lat:p.lat,lng:p.lng})), active:true, lastSide:null, lastCrossTime:0};
   state.splitLines=(t.splitLines||[]).map(l=>({points:l.points.map(p=>({lat:p.lat,lng:p.lng})), active:true, lastSide:null, lastCrossTime:0, lastDist:null}));
   state.gpsCalibrated=true;
+  state.trackName=t.name||'';
+  setSessionTrackName(state.trackName);
   drawStartLineOnMap();
   state.splitLines.forEach((l,i)=>drawSplitLineOnMap(l,i));
   if(map && state.startLine.points.length===2) {
@@ -911,7 +922,6 @@ function startSession() {
   const track=(trackEl?.value||'').trim();
   const sname=(nameEl?.value||'').trim();
   const bikeId=bikeEl?.value||'';
-  if(!track) { showToast('Fyll i bana först'); trackEl?.focus(); return; }
   if(!sname) { showToast('Fyll i sessionsnamn först'); nameEl?.focus(); return; }
   if(!bikeId) {
     if(!state.profile.bikes.length) { showToast('Lägg till en motorcykel i Inställn. först'); switchTab('settings'); return; }
@@ -1406,6 +1416,7 @@ function clearAllLines() {
   state.startLine={points:[], active:false, lastSide:null, lastCrossTime:0};
   state.splitLines=[]; state.currentSplitPoints=[]; state.currentLapSplits=[]; state.previousLapSplits=[];
   state.gpsCalibrated=false; state.gpsCalibPrecision=null; state.selectedLine=null;
+  state.trackName=''; setSessionTrackName('');
   if(map) {
     startLayers.forEach(l=>map.removeLayer(l)); startLayers=[];
     splitLayers.forEach(rec=>rec.layers.forEach(l=>map.removeLayer(l))); splitLayers=[];
