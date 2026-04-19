@@ -1121,7 +1121,8 @@ function saveSessionToHistory(meta) {
   const bike=state.profile.bikes.find(b=>b.id===state.selectedBikeId);
   const bikeName=bike?bike.name:null;
   const runMs=meta&&meta.runMs!=null?meta.runMs:null;
-  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, lapSplits, splitCount, best, avg, totalMs, snapshot, bikeName, runMs });
+  const target=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
+  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, lapSplits, splitCount, best, avg, totalMs, snapshot, bikeName, runMs, target });
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
 }
 function loadHistory() { try { return JSON.parse(localStorage.getItem('mc_sessions')||'[]'); } catch(e){ return []; } }
@@ -1135,15 +1136,24 @@ function renderHistoryInto(containerId, filterFn) {
   list.innerHTML=all.map(s=>{
     const splitsArr=s.lapSplits||[];
     const splitN=s.splitCount||0;
+    const tgt=(typeof s.target==='number')?s.target:null;
     const lapsHtml=s.laps.map((t,i)=>{
-      const isBest=t===s.best;
+      const isBest=t===s.best && s.laps.length>1;
       const splits=splitsArr[i]||[];
       const prevSplits=i>0?(splitsArr[i-1]||[]):[];
+      const ref = tgt!==null ? tgt : (i>0?s.laps[i-1]:null);
+      const dl = ref!==null ? t-ref : null;
+      let bg='var(--surface)', bd='var(--border)';
+      if(isBest) { bg='rgba(22,163,74,0.25)'; bd='#16a34a'; }
+      else if(dl!==null && dl<0) { bg='rgba(22,163,74,0.18)'; bd='rgba(22,163,74,0.55)'; }
+      else if(dl!==null && dl>0) { bg='rgba(220,38,38,0.15)'; bd='rgba(220,38,38,0.55)'; }
+      const deltaTxt = dl!==null ? ` <span style="color:${dl<0?'#16a34a':'#dc2626'};font-size:11px">(${msToSignedSeconds(dl)})</span>` : '';
+      const headRow = `<span>Varv ${i+1}${isBest?' ★':''}</span><span>${msToDisplay(t)}${deltaTxt}</span>`;
+      if(!splits.length) {
+        return `<div style="display:flex;justify-content:space-between;background:${bg};border:1px solid ${bd};border-radius:8px;padding:8px 10px;margin-top:4px;font-family:var(--mono);font-size:13px">${headRow}</div>`;
+      }
       const splitRow=renderSplitsRow(splits, prevSplits, splitN);
-      return `<div class="hist-lap-row ${isBest?'best':''}" style="display:block">
-        <div style="display:flex;justify-content:space-between"><span>Varv ${i+1}${isBest?' ★':''}</span><span>${msToDisplay(t)}</span></div>
-        ${splitRow}
-      </div>`;
+      return `<details style="margin-top:4px"><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;background:${bg};border:1px solid ${bd};border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:13px">${headRow}</summary><div style="padding:6px 8px">${splitRow}</div></details>`;
     }).join('');
     const title=(s.sessionName||s.track||'Session');
     return `<details class="history-card" style="padding:0;overflow:hidden">
@@ -1961,7 +1971,7 @@ function saveRiderForm() {
     const r=coachState.riders.find(x=>x.id===_riderFormEditId);
     if(r) { r.name=finalName; r.earpieceId=earpiece; }
   } else {
-    coachState.riders.push({id:'r'+Date.now(), name:finalName, earpieceId:earpiece, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[]});
+    coachState.riders.push({id:'r'+Date.now(), name:finalName, earpieceId:earpiece, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[], target:''});
   }
   saveCoachRiders(); closeRiderForm(); renderCoachView();
   showToast('✓ Sparat');
@@ -1986,6 +1996,12 @@ function deleteRider(id) {
   saveCoachRiders(); renderCoachView();
 }
 function renameRider(id) { openRiderForm(id); }
+function setRiderTarget(id, val) {
+  const r=coachState.riders.find(x=>x.id===id);
+  if(!r) return;
+  r.target=val;
+  saveCoachRiders();
+}
 function toggleCoachSession() {
   if(coachState.session) return stopCoachSession();
   if(!coachState.riders.length) { showToast('Lägg till minst en förare'); return; }
@@ -2023,11 +2039,13 @@ function saveCoachSessionToHistory() {
   const d=new Date(now);
   const dateStr=d.toLocaleDateString('sv-SE');
   const timeStr=d.toTimeString().substring(0,5);
+  const coachTgtRaw=document.getElementById('cv-targetLap')?.value||'';
   ridersWithLaps.forEach(r=>{
     const laps=r.lapTimes.slice();
     const best=Math.min(...laps);
     const totalMs=laps.reduce((a,b)=>a+b,0);
     const dayNumber=all.filter(s=>s.dateStr===dateStr).length+1;
+    const target=parseTargetLap(r.target||coachTgtRaw);
     all.push({
       id:'cs'+now+'_'+r.id, ts:now, dateStr, timeStr,
       track: coachState.trackName||'Okänd bana',
@@ -2035,7 +2053,7 @@ function saveCoachSessionToHistory() {
       dayNumber, laps, lapSplits:[], splitCount:0,
       best, avg:Math.round(totalMs/laps.length), totalMs,
       snapshot:null, bikeName:null, runMs:null,
-      coachMode:true, riderName:r.name, earpieceId:r.earpieceId
+      coachMode:true, riderName:r.name, earpieceId:r.earpieceId, target
     });
   });
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
@@ -2278,11 +2296,16 @@ function renderCoachView() {
         </div>
       </div>
       <button class="btn ${coachState.session?(r.waiting?'btn-start':'btn-secondary'):'btn-secondary'}" style="width:100%;padding:10px;font-size:13px" ${coachState.session?'':'disabled'} onclick="riderManualLap('${r.id}')">${lapBtnLabel}</button>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--text-2)">
+        <span style="white-space:nowrap">Måltid:</span>
+        <input type="text" value="${escapeHtml(r.target||'')}" placeholder="t.ex. 1:23.4" oninput="setRiderTarget('${r.id}',this.value)" style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-family:var(--mono);font-size:12px;color:var(--text)">
+      </div>
       ${laps.length?`<details style="margin-top:8px" open><summary style="font-size:12px;color:var(--text-2);cursor:pointer">Varvtider (${laps.length})</summary>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px">
           ${laps.map((t,i)=>{
             const isBest=t===best && laps.length>1;
-            const ref = coachTgt!==null ? coachTgt : (i>0?laps[i-1]:null);
+            const riderTgt=parseTargetLap(r.target||'');
+            const ref = riderTgt!==null ? riderTgt : (coachTgt!==null ? coachTgt : (i>0?laps[i-1]:null));
             const dl = ref!==null ? t-ref : null;
             let bg='var(--surface)', bd='var(--border)';
             if(isBest) { bg='rgba(22,163,74,0.25)'; bd='#16a34a'; }
