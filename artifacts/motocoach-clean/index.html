@@ -1974,7 +1974,16 @@ function riderManualLap(id) {
 
   const parts=[];
   if(isFinishLap) {
-    // Målgång: ingen info i öronsnäckan – tränaren ser bara siffrorna på telefonen
+    // Målgång: MÅLGÅNG → varvtid → +/− → total körtid från första passering
+    parts.push('MÅLGÅNG!');
+    if(cfg.laptime) parts.push(lapPart);
+    if(deltaPart) parts.push(deltaPart);
+    if(r.sessionStart) {
+      const totalSec=Math.round((Date.now()-r.sessionStart)/1000);
+      const tm=Math.floor(totalSec/60), ts=totalSec%60;
+      const totalStr = tm>0 ? (ts>0?`${tm} minuter ${ts} sekunder`:`${tm} minuter`) : `${ts} sekunder`;
+      parts.push(`Total körtid ${totalStr}.`);
+    }
   } else {
     // Normal ordning: varvtid → +/− → (varv kvar | total-callout)
     if(cfg.laptime) parts.push(lapPart);
