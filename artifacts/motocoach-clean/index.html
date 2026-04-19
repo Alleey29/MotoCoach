@@ -285,6 +285,7 @@
 <div class="tabs">
   <button class="tab active" onclick="switchTab('session')">Session</button>
   <button class="tab" onclick="switchTab('map')">Karta</button>
+  <button class="tab" onclick="switchTab('coach')">Tränare</button>
   <button class="tab" onclick="switchTab('stats')">Statistik</button>
   <button class="tab" onclick="switchTab('history')">Historik</button>
   <button class="tab" onclick="switchTab('settings')">Inställn.</button>
@@ -400,6 +401,41 @@
     <button class="text-btn-danger" onclick="clearHistory()">Rensa</button>
   </div>
   <div id="historyList"></div>
+</div>
+
+<!-- COACH VIEW -->
+<div class="view" id="view-coach">
+  <div class="timer-card" style="text-align:center">
+    <div class="timer-label">Tränarläge</div>
+    <div style="font-size:14px;color:var(--text-2);margin-top:4px">Hantera upp till 10 förare. Varje förare får sin tid i sin egen hörsnäcka.</div>
+  </div>
+
+  <div class="meta-card">
+    <div class="meta-field">
+      <label>Sessionsnamn</label>
+      <input class="meta-input" type="text" id="coachSessionName" placeholder="Träning kväll" maxlength="40">
+    </div>
+    <div class="meta-field">
+      <label>Bana</label>
+      <input class="meta-input" type="text" id="coachTrackName" placeholder="Huskvarna MX" maxlength="40">
+    </div>
+  </div>
+
+  <div class="session-controls">
+    <button class="btn btn-start" id="coachMainBtn" onclick="toggleCoachSession()">Starta tränarsession</button>
+    <button class="btn btn-secondary" onclick="addRiderPrompt()">+ Lägg till förare</button>
+  </div>
+
+  <div class="line-status">
+    <div class="line-dot unset" id="coachLineDot"></div>
+    <div class="line-text" id="coachLineText">Använder samma startlinje som Karta-fliken</div>
+  </div>
+
+  <div class="lap-section-title" style="display:flex;justify-content:space-between;align-items:center">
+    <span>Förare</span>
+    <span style="font-size:12px;color:var(--text-2);font-weight:400" id="coachRiderCount">0 / 10</span>
+  </div>
+  <div id="coachRidersList"><div class="empty-state">Inga förare tillagda – tryck "Lägg till förare"</div></div>
 </div>
 
 <!-- SETTINGS VIEW -->
@@ -578,13 +614,14 @@ function flashScreen() {
 
 let mapInitialized=false;
 function switchTab(tab) {
-  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['session','map','stats','history','settings'][i]===tab));
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['session','map','coach','stats','history','settings'][i]===tab));
   document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
   document.getElementById('view-'+tab).classList.add('active');
   if(tab==='map'&&!mapInitialized) initMap();
   if(tab==='map'&&map) setTimeout(()=>map.invalidateSize(),100);
   if(tab==='stats') updateStats();
   if(tab==='history') renderHistory();
+  if(tab==='coach') renderCoachView();
 }
 
 function requestGPS() { setGPSStatus('weak','Söker…'); initGPS(); }
@@ -1614,6 +1651,186 @@ document.addEventListener('change', e=>{
   if(e.target && e.target.id==='profileNumberInput') { state.profile.number=e.target.value; saveProfile(); }
 });
 loadProfile(); renderProfile();
+
+// ─────────────── TRÄNARLÄGE ───────────────
+const coachState = {
+  riders: [],            // {id, name, earpieceId, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[]}
+  session: false,
+  sessionStart: null,
+  trackName: '',
+  sessionName: '',
+  timer: null
+};
+function loadCoachRiders() {
+  try { coachState.riders=(JSON.parse(localStorage.getItem('mc_coach_riders')||'[]')).map(r=>({...r, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[]})); }
+  catch(e){ coachState.riders=[]; }
+}
+function saveCoachRiders() {
+  const slim=coachState.riders.map(r=>({id:r.id, name:r.name, earpieceId:r.earpieceId}));
+  try { localStorage.setItem('mc_coach_riders', JSON.stringify(slim)); } catch(e){}
+}
+function addRiderPrompt() {
+  if(coachState.riders.length>=10) { showToast('Max 10 förare'); return; }
+  const earpiece=prompt('Hörsnäckans ID (t.ex. M10-7):'); if(earpiece===null) return;
+  const eid=earpiece.trim(); if(!eid) { showToast('ID krävs'); return; }
+  const name=prompt('Förarens namn (t.ex. Jett L):',''); if(name===null) return;
+  const nm=name.trim()||eid;
+  coachState.riders.push({id:'r'+Date.now(), name:nm, earpieceId:eid, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[]});
+  saveCoachRiders(); renderCoachView();
+}
+function deleteRider(id) {
+  if(!confirm('Ta bort föraren?')) return;
+  coachState.riders=coachState.riders.filter(r=>r.id!==id);
+  saveCoachRiders(); renderCoachView();
+}
+function renameRider(id) {
+  const r=coachState.riders.find(x=>x.id===id); if(!r) return;
+  const earpiece=prompt('Hörsnäckans ID:', r.earpieceId); if(earpiece===null) return;
+  const name=prompt('Förarens namn:', r.name); if(name===null) return;
+  r.earpieceId=earpiece.trim()||r.earpieceId;
+  r.name=name.trim()||r.earpieceId;
+  saveCoachRiders(); renderCoachView();
+}
+function toggleCoachSession() {
+  if(coachState.session) return stopCoachSession();
+  if(!coachState.riders.length) { showToast('Lägg till minst en förare'); return; }
+  coachState.session=true;
+  coachState.sessionStart=Date.now();
+  coachState.trackName=document.getElementById('coachTrackName').value.trim();
+  coachState.sessionName=document.getElementById('coachSessionName').value.trim();
+  coachState.riders.forEach(r=>{
+    r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[];
+  });
+  if(!coachState.timer) coachState.timer=setInterval(updateCoachTimers, 100);
+  renderCoachView();
+  showToast('🏁 Tränarsession igång');
+  speak('Tränarsession startad');
+}
+function stopCoachSession() {
+  coachState.session=false;
+  clearInterval(coachState.timer); coachState.timer=null;
+  saveCoachSessionToHistory();
+  coachState.riders.forEach(r=>{ r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; });
+  renderCoachView();
+  showToast('Session sparad');
+}
+function saveCoachSessionToHistory() {
+  const ridersWithLaps=coachState.riders.filter(r=>r.lapTimes.length>0);
+  if(!ridersWithLaps.length) return;
+  const all=loadHistory();
+  const now=Date.now();
+  const d=new Date(now);
+  const dateStr=d.toLocaleDateString('sv-SE');
+  const timeStr=d.toTimeString().substring(0,5);
+  ridersWithLaps.forEach(r=>{
+    const laps=r.lapTimes.slice();
+    const best=Math.min(...laps);
+    const totalMs=laps.reduce((a,b)=>a+b,0);
+    const dayNumber=all.filter(s=>s.dateStr===dateStr).length+1;
+    all.push({
+      id:'cs'+now+'_'+r.id, ts:now, dateStr, timeStr,
+      track: coachState.trackName||'Okänd bana',
+      sessionName: (coachState.sessionName?coachState.sessionName+' · ':'')+r.name+' ('+r.earpieceId+')',
+      dayNumber, laps, lapSplits:[], splitCount:0,
+      best, avg:Math.round(totalMs/laps.length), totalMs,
+      snapshot:null, bikeName:null, runMs:null,
+      coachMode:true, riderName:r.name, earpieceId:r.earpieceId
+    });
+  });
+  try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
+}
+function riderManualLap(id) {
+  if(!coachState.session) { showToast('Starta sessionen först'); return; }
+  const r=coachState.riders.find(x=>x.id===id); if(!r) return;
+  const now=Date.now();
+  if(r.waiting) {
+    r.waiting=false; r.sessionStart=now; r.lapStart=now;
+    speak(r.name+', let\'s go!');
+    renderCoachView();
+    return;
+  }
+  if(!r.lapStart) return;
+  const lapMs=now-r.lapStart;
+  if(lapMs<3000) { showToast('För snabbt – minst 3s'); return; }
+  r.lapStart=now;
+  const isPB=!r.bestLap||lapMs<r.bestLap;
+  if(isPB) r.bestLap=lapMs;
+  r.lapTimes.push(lapMs);
+  speak(r.name+', '+msToSpeech(lapMs));
+  renderCoachView();
+}
+function msToSpeech(ms) {
+  const totalSec=ms/1000;
+  const m=Math.floor(totalSec/60);
+  const s=(totalSec-m*60).toFixed(1).replace('.',',');
+  return (m?m+' minut '+s:s)+' sekunder';
+}
+function updateCoachTimers() {
+  if(!coachState.session) return;
+  coachState.riders.forEach(r=>{
+    const el=document.getElementById('riderTimer-'+r.id);
+    if(!el) return;
+    if(r.waiting) { el.textContent='väntar'; return; }
+    if(r.lapStart) el.textContent=msToDisplay(Date.now()-r.lapStart);
+  });
+}
+function renderCoachView() {
+  const list=document.getElementById('coachRidersList');
+  const cnt=document.getElementById('coachRiderCount');
+  const btn=document.getElementById('coachMainBtn');
+  if(cnt) cnt.textContent=`${coachState.riders.length} / 10`;
+  if(btn) {
+    btn.textContent=coachState.session?'Avsluta tränarsession':'Starta tränarsession';
+    btn.className='btn '+(coachState.session?'btn-stop':'btn-start');
+  }
+  if(!list) return;
+  if(!coachState.riders.length) { list.innerHTML='<div class="empty-state">Inga förare tillagda – tryck "Lägg till förare"</div>'; return; }
+  list.innerHTML=coachState.riders.map(r=>{
+    const laps=r.lapTimes;
+    const best=r.bestLap;
+    const last=laps.length?laps[laps.length-1]:null;
+    const avg=laps.length?Math.round(laps.reduce((a,b)=>a+b,0)/laps.length):null;
+    const status=!coachState.session?'inaktiv':r.waiting?'väntar på start':'kör';
+    const statusColor=!coachState.session?'#9ca3af':r.waiting?'#f59e0b':'#16a34a';
+    const lapBtnLabel=!coachState.session?'–':r.waiting?'▶ Första passering':'⏱ Varv';
+    return `<div style="border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface-2);margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+        <div>
+          <div style="font-weight:700;font-size:16px">${escapeHtml(r.name)}</div>
+          <div style="font-size:11px;color:var(--text-2);font-family:var(--mono)">🎧 ${escapeHtml(r.earpieceId)} · <span style="color:${statusColor}">●</span> ${status}</div>
+        </div>
+        <div style="display:flex;gap:4px">
+          <button class="map-btn map-btn-secondary" style="padding:4px 8px;font-size:11px" onclick="renameRider('${r.id}')">✎</button>
+          <button class="text-btn-danger" style="padding:4px 8px;font-size:11px" onclick="deleteRider('${r.id}')">✕</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center">
+          <div style="font-size:9px;color:var(--text-2);text-transform:uppercase">Aktuellt</div>
+          <div style="font-family:var(--mono);font-size:14px;font-weight:700" id="riderTimer-${r.id}">${r.waiting||!r.lapStart?'—':msToDisplay(Date.now()-r.lapStart)}</div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center">
+          <div style="font-size:9px;color:var(--text-2);text-transform:uppercase">Varv</div>
+          <div style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--red)">${laps.length}</div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center">
+          <div style="font-size:9px;color:var(--text-2);text-transform:uppercase">Bästa</div>
+          <div style="font-family:var(--mono);font-size:14px;font-weight:700;color:#16a34a">${best?msToDisplay(best):'—'}</div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center">
+          <div style="font-size:9px;color:var(--text-2);text-transform:uppercase">Senast</div>
+          <div style="font-family:var(--mono);font-size:14px;font-weight:700">${last?msToDisplay(last):'—'}</div>
+        </div>
+      </div>
+      <button class="btn ${coachState.session?(r.waiting?'btn-start':'btn-secondary'):'btn-secondary'}" style="width:100%;padding:10px;font-size:13px" ${coachState.session?'':'disabled'} onclick="riderManualLap('${r.id}')">${lapBtnLabel}</button>
+      ${laps.length?`<details style="margin-top:8px"><summary style="font-size:12px;color:var(--text-2);cursor:pointer">Varvtider (${laps.length})</summary>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px">
+          ${laps.map((t,i)=>{const isBest=t===best;return `<div style="background:${isBest?'rgba(22,163,74,0.15)':'var(--surface)'};border:1px solid ${isBest?'#16a34a':'var(--border)'};border-radius:6px;padding:4px;text-align:center;font-family:var(--mono);font-size:11px"><div style="font-size:9px;color:var(--text-2)">#${i+1}</div>${msToDisplay(t)}</div>`}).join('')}
+        </div></details>`:''}
+    </div>`;
+  }).join('');
+}
+loadCoachRiders();
 
 async function requestWakeLock() {
   if('wakeLock' in navigator) try { window._wakeLock=await navigator.wakeLock.request('screen'); } catch(e){}
