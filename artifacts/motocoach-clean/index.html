@@ -399,8 +399,12 @@
       <button class="map-btn map-btn-secondary" onclick="centerOnMe()">📡 Centrera</button>
       <button class="map-btn map-btn-danger" onclick="clearAllLines()">✕ Rensa allt</button>
       <button class="map-btn map-btn-secondary" onclick="saveCurrentTrackPreset()">💾 Spara bana</button>
-      <select class="map-btn map-btn-secondary" id="trackPresetSelect" onchange="onTrackPresetSelect(this)" style="appearance:none;-webkit-appearance:none;cursor:pointer;font-weight:700;text-align:center;text-align-last:center;padding-right:24px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat"><option value="">📂 Ladda bana…</option></select>
     </div>
+    <div style="display:flex;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px;margin-top:10px">
+      <button id="discCross" type="button" onclick="setTrackDiscipline('cross')" style="flex:1;padding:10px;border:none;border-radius:8px;background:var(--red);color:#fff;font-weight:700;font-size:12px;letter-spacing:1.5px;cursor:pointer">CROSS</button>
+      <button id="discEnduro" type="button" onclick="setTrackDiscipline('enduro')" style="flex:1;padding:10px;border:none;border-radius:8px;background:transparent;color:var(--text-2);font-weight:700;font-size:12px;letter-spacing:1.5px;cursor:pointer">ENDURO</button>
+    </div>
+    <select class="map-btn map-btn-secondary" id="trackPresetSelect" onchange="onTrackPresetSelect(this)" style="width:100%;margin-top:8px;appearance:none;-webkit-appearance:none;cursor:pointer;font-weight:700;text-align:center;text-align-last:center;padding-right:24px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat"><option value="">📂 Ladda bana…</option></select>
     <button onclick="switchTab('session')" style="width:100%;margin-top:14px;padding:14px;border:none;border-radius:12px;background:rgba(22,163,74,0.18);color:#16a34a;font-weight:700;font-size:15px;letter-spacing:1px;cursor:pointer;border:1px solid rgba(22,163,74,0.55)">✓ KLAR</button>
   </div>
 </div>
@@ -935,7 +939,7 @@ function saveCurrentTrackPreset() {
   const tracks=loadTracks();
   const ex=tracks.findIndex(t=>t.name.toLowerCase()===name.trim().toLowerCase());
   const rec={
-    id:'t'+Date.now(), name:name.trim(),
+    id:'t'+Date.now(), name:name.trim(), discipline:getTrackDiscipline(),
     startLine:{points:state.startLine.points.map(p=>({lat:p.lat,lng:p.lng}))},
     splitLines:state.splitLines.map(l=>({points:l.points.map(p=>({lat:p.lat,lng:p.lng}))})),
     savedAt:Date.now()
@@ -946,12 +950,27 @@ function saveCurrentTrackPreset() {
   refreshTrackPresetSelect();
   showToast('✓ Bana sparad: '+name);
 }
+function getTrackDiscipline() { return state.trackDiscipline||'cross'; }
+function setTrackDiscipline(d) {
+  state.trackDiscipline=d;
+  try { localStorage.setItem('mc_track_discipline', d); } catch(e){}
+  const c=document.getElementById('discCross'), e=document.getElementById('discEnduro');
+  if(c&&e) {
+    c.style.background = d==='cross'?'var(--red)':'transparent';
+    c.style.color      = d==='cross'?'#fff':'var(--text-2)';
+    e.style.background = d==='enduro'?'var(--red)':'transparent';
+    e.style.color      = d==='enduro'?'#fff':'var(--text-2)';
+  }
+  refreshTrackPresetSelect();
+}
 function refreshTrackPresetSelect() {
   const sel=document.getElementById('trackPresetSelect'); if(!sel) return;
-  const tracks=loadTracks().slice().sort((a,b)=>a.name.localeCompare(b.name,'sv',{sensitivity:'base'}));
+  const disc=getTrackDiscipline();
+  const tracks=loadTracks().filter(t=>(t.discipline||'cross')===disc).sort((a,b)=>a.name.localeCompare(b.name,'sv',{sensitivity:'base'}));
   const cur=state.trackName||'';
-  sel.innerHTML='<option value="">📂 Ladda bana…</option>'+tracks.map(t=>`<option value="${t.id}"${t.name===cur?' selected':''}>${t.name}</option>`).join('');
-  if(!tracks.length) sel.innerHTML='<option value="">📂 Inga sparade banor</option>';
+  const label=disc==='enduro'?'🌲 Välj enduro-bana…':'🏁 Välj cross-bana…';
+  sel.innerHTML=`<option value="">${label}</option>`+tracks.map(t=>`<option value="${t.id}"${t.name===cur?' selected':''}>${t.name}</option>`).join('');
+  if(!tracks.length) sel.innerHTML=`<option value="">📂 Inga sparade ${disc==='enduro'?'enduro':'cross'}-banor</option>`;
 }
 function onTrackPresetSelect(sel) {
   const id=sel.value; if(!id) return;
@@ -1711,7 +1730,7 @@ document.addEventListener('change', e=>{
   if(['v-laptime','v-delta','v-pb','comparisonModeInput','totalCalloutInput','targetLapInput','splitCmpInput'].includes(e.target.id)) { saveSessionVoice(); snapshotSessionVoice(); renderLapList&&renderLapList(); }
   if(['cv-laptime','cv-delta','cv-comparisonMode','cv-totalCallout','cv-targetLap','cv-splitCmp'].includes(e.target.id)) { saveCoachVoice(); renderCoachView&&renderCoachView(); }
 });
-setTimeout(()=>{ loadSessionVoice(); loadCoachVoice(); loadPassPrefs(); refreshTrackPresetSelect(); },10);
+setTimeout(()=>{ loadSessionVoice(); loadCoachVoice(); loadPassPrefs(); try { state.trackDiscipline=localStorage.getItem('mc_track_discipline')||'cross'; } catch(e){} setTrackDiscipline(state.trackDiscipline||'cross'); },10);
 function loadPassPrefs() {
   let v={}; try { v=JSON.parse(localStorage.getItem('mc_pass_prefs')||'{}'); } catch(e){}
   const cb=document.getElementById('useStructuredPass');
