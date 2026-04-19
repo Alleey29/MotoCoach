@@ -1783,7 +1783,7 @@ loadProfile(); renderProfile();
 
 // ─────────────── TRÄNARLÄGE ───────────────
 const coachState = {
-  riders: [],            // {id, name, earpieceId, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[], extraLapsRemaining:null, finished:false, nextTotalCalloutIndex:0}
+  riders: [],            // {id, name, earpieceId, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[], finished:false, nextTotalCalloutIndex:0, lastAnnouncedRound:null}
   session: false,
   sessionStart: null,
   trackName: '',
@@ -1793,7 +1793,11 @@ const coachState = {
   lengthMin: 20,
   extraLaps: 2,
   clockStart: null,      // ms när första föraren passerade
-  timeUp: false          // när minutdelen är slut
+  timeUp: false,         // när minutdelen är slut
+  leaderId: null,        // den som låg först när tiden gick ut
+  broadcastRound: null,  // senaste rundan ledaren ropat ut (extraLaps..0)
+  frozen: false,         // alla i mål – allt fryst tills coachen avslutar
+  freezeTime: null
 };
 function loadCoachRiders() {
   try { coachState.riders=(JSON.parse(localStorage.getItem('mc_coach_riders')||'[]')).map(r=>({...r, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[]})); }
@@ -1863,9 +1867,10 @@ function toggleCoachSession() {
   coachState.lengthMin=Math.max(1,parseInt(document.getElementById('coachLengthMin').value)||20);
   coachState.extraLaps=Math.max(0,parseInt(document.getElementById('coachExtraLaps').value)||0);
   coachState.clockStart=null; coachState.timeUp=false;
+  coachState.leaderId=null; coachState.broadcastRound=null; coachState.frozen=false; coachState.freezeTime=null;
   coachState.riders.forEach(r=>{
     r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; r.nextTotalCalloutIndex=0;
-    r.extraLapsRemaining=null; r.finished=false;
+    r.finished=false; r.lastAnnouncedRound=null;
   });
   if(!coachState.timer) coachState.timer=setInterval(updateCoachTimers, 200);
   renderCoachView();
@@ -1876,8 +1881,8 @@ function stopCoachSession() {
   coachState.session=false;
   clearInterval(coachState.timer); coachState.timer=null;
   saveCoachSessionToHistory();
-  coachState.riders.forEach(r=>{ r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; r.extraLapsRemaining=null; r.finished=false; r.nextTotalCalloutIndex=0; });
-  coachState.clockStart=null; coachState.timeUp=false;
+  coachState.riders.forEach(r=>{ r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; r.finished=false; r.nextTotalCalloutIndex=0; r.lastAnnouncedRound=null; });
+  coachState.clockStart=null; coachState.timeUp=false; coachState.leaderId=null; coachState.broadcastRound=null; coachState.frozen=false; coachState.freezeTime=null;
   renderCoachView();
   showToast('Session sparad');
 }
@@ -1916,40 +1921,21 @@ function getCoachVoiceCfg() {
     total:parseTotalCalloutMinutes(document.getElementById('cv-totalCallout')?.value||'')
   };
 }
-function speakRiderLap(r, lapMs, lapNum, prevLap, prevBest, isPB, cfg) {
-  const {m,s}=msToSpeechParts(lapMs);
-  const parts=[];
-  const prefix=cfg.name?(r.name+', '):'';
-  if(cfg.laptime) parts.push(prefix+(m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`));
-  if(cfg.delta && lapNum>1) {
-    if(cfg.cmp==='best' && prevBest!==null) parts.push(diffSpeech(lapMs-prevBest));
-    else if(prevLap!==null) parts.push(diffSpeech(lapMs-prevLap));
-  }
-  if(cfg.pb && isPB && lapNum>1) parts.push('Nytt personbästa!');
-  // total callout per rider
-  if(r.sessionStart && cfg.total.length) {
-    const elapsedMin=(Date.now()-r.sessionStart)/60000;
-    let advanced=false;
-    while(r.nextTotalCalloutIndex<cfg.total.length && elapsedMin>=cfg.total[r.nextTotalCalloutIndex]) {
-      r.nextTotalCalloutIndex++; advanced=true;
-    }
-    if(advanced) parts.push(`Totaltid ${Math.round(elapsedMin)} minuter.`);
-  }
-  if(parts.length) speakSequence(parts,700);
-}
 function riderManualLap(id) {
   if(!coachState.session) { showToast('Starta sessionen först'); return; }
+  if(coachState.frozen) { showToast('Passet är klart – tryck Avsluta'); return; }
   const r=coachState.riders.find(x=>x.id===id); if(!r) return;
-  if(r.finished) { showToast(r.name+' är klar med passet'); return; }
+  if(r.finished) { showToast(r.name+' är i mål'); return; }
   const cfg=getCoachVoiceCfg();
   const now=Date.now();
+  // Första passering = "let's go"
   if(r.waiting) {
     r.waiting=false; r.sessionStart=now; r.lapStart=now; r.nextTotalCalloutIndex=0;
     if(!coachState.clockStart) {
       coachState.clockStart=now;
       speak('Klockan startad');
     } else {
-      speak((cfg.name?r.name+', ':'')+'let\'s go!');
+      speak((cfg.name?r.name+', ':'')+"let's go!");
     }
     renderCoachView();
     return;
@@ -1964,38 +1950,69 @@ function riderManualLap(id) {
   if(isPB) r.bestLap=lapMs;
   r.lapTimes.push(lapMs);
   r.lapStart=now;
-  speakRiderLap(r, lapMs, lapNum, prevLap, prevBest, isPB, cfg);
-  // Hantera extra-varv-fas
-  if(coachState.timeUp && r.extraLapsRemaining!=null) {
-    r.extraLapsRemaining--;
-    if(r.extraLapsRemaining<=0) {
-      r.finished=true;
-      setTimeout(()=>speak((cfg.name?r.name+', ':'')+'klart!'), 1200);
-    } else {
-      const left=r.extraLapsRemaining;
-      setTimeout(()=>speak((cfg.name?r.name+', ':'')+left+(left===1?' varv kvar':' varv kvar')), 1200);
+
+  // Bygg röst-meddelandet i ordning: varvtid → +/− → varv kvar / MÅLGÅNG
+  const {m,s}=msToSpeechParts(lapMs);
+  const parts=[];
+  const prefix=cfg.name?(r.name+', '):'';
+  if(cfg.laptime) parts.push(prefix+(m>0?`Varv ${lapNum}. ${m} ${s}.`:`Varv ${lapNum}. ${s}.`));
+  if(cfg.delta && lapNum>1) {
+    if(cfg.cmp==='best' && prevBest!==null) parts.push(diffSpeech(lapMs-prevBest));
+    else if(prevLap!==null) parts.push(diffSpeech(lapMs-prevLap));
+  }
+
+  // Extra-varv-kaskad: ledaren leder, övriga matchar på sin nästa passering
+  let roundFinished=false;
+  if(coachState.timeUp) {
+    let nextRound=null;
+    if(r.id===coachState.leaderId) {
+      nextRound=(coachState.broadcastRound===null)?coachState.extraLaps:Math.max(0,coachState.broadcastRound-1);
+      coachState.broadcastRound=nextRound;
+      r.lastAnnouncedRound=nextRound;
+    } else if(coachState.broadcastRound!==null && (r.lastAnnouncedRound==null || r.lastAnnouncedRound>coachState.broadcastRound)) {
+      nextRound=coachState.broadcastRound;
+      r.lastAnnouncedRound=nextRound;
+    }
+    if(nextRound!==null) {
+      if(nextRound===0) { parts.push('MÅLGÅNG!'); r.finished=true; roundFinished=true; }
+      else parts.push(`${nextRound} varv kvar.`);
     }
   }
+
+  // PB & total-callout endast i normal-fas (inte under extra-varv)
+  if(!coachState.timeUp) {
+    if(cfg.pb && isPB && lapNum>1) parts.push('Nytt personbästa!');
+    if(r.sessionStart && cfg.total.length) {
+      const elapsedMin=(Date.now()-r.sessionStart)/60000;
+      let advanced=false;
+      while(r.nextTotalCalloutIndex<cfg.total.length && elapsedMin>=cfg.total[r.nextTotalCalloutIndex]) {
+        r.nextTotalCalloutIndex++; advanced=true;
+      }
+      if(advanced) parts.push(`Totaltid ${Math.round(elapsedMin)} minuter.`);
+    }
+  }
+
+  if(parts.length) speakSequence(parts,700);
   renderCoachView();
-  // Kolla om alla aktiva förare är klara
+
+  // Frys (men spara INTE) när alla aktiva är i mål
   if(coachState.timeUp) {
     const active=coachState.riders.filter(x=>!x.waiting);
     if(active.length && active.every(x=>x.finished)) {
-      setTimeout(()=>{
-        if(coachState.session) {
-          speak('Passet är slut. Sparar.');
-          stopCoachSession();
-        }
-      }, 1800);
+      coachState.frozen=true;
+      coachState.freezeTime=Date.now();
+      setTimeout(()=>speak('Passet är klart. Tryck Avsluta för att spara.'), 1800);
+      renderCoachView();
     }
   }
 }
 function updateCoachTimers() {
   if(!coachState.session) return;
+  if(coachState.frozen) return; // allt fryst – ingen update tills coachen avslutar
   coachState.riders.forEach(r=>{
     const el=document.getElementById('riderTimer-'+r.id);
     if(!el) return;
-    if(r.finished) { el.textContent='klar ✓'; return; }
+    if(r.finished) { el.textContent='i mål ✓'; return; }
     if(r.waiting) { el.textContent='väntar'; return; }
     if(r.lapStart) el.textContent=msToDisplay(Date.now()-r.lapStart);
   });
@@ -2019,35 +2036,42 @@ function updateCoachClock() {
     subEl.textContent=`Pass: ${min} min + ${ex} varv`;
     return;
   }
+  if(coachState.frozen) {
+    clockEl.textContent='KLART';
+    labelEl.textContent='PASSET ÄR SLUT';
+    subEl.textContent='Tryck "Avsluta tränarsession" för att spara';
+    return;
+  }
   const elapsed=Date.now()-coachState.clockStart;
   const totalMs=coachState.lengthMin*60000;
   if(!coachState.timeUp && elapsed>=totalMs) {
     coachState.timeUp=true;
-    coachState.riders.forEach(r=>{
-      if(!r.waiting && !r.finished) {
-        if(coachState.extraLaps>0) r.extraLapsRemaining=coachState.extraLaps;
-        else r.finished=true;
-      }
-    });
-    speak(`Tiden är ute. ${coachState.extraLaps} varv kvar.`);
-    // Om alla förare hade 0 extra varv är passet redan slut
-    if(coachState.extraLaps===0) {
-      setTimeout(()=>{ if(coachState.session) stopCoachSession(); }, 1500);
-      return;
+    // Identifiera ledaren = flest fullbordade varv just nu
+    const active=coachState.riders.filter(x=>!x.waiting && !x.finished);
+    if(active.length) {
+      let leader=active[0];
+      for(const r of active) if(r.lapTimes.length>leader.lapTimes.length) leader=r;
+      coachState.leaderId=leader.id;
     }
+    speak('Tiden är ute');
   }
   if(!coachState.timeUp) {
     const left=Math.max(0,totalMs-elapsed);
     const m=Math.floor(left/60000), s=Math.floor((left%60000)/1000);
     clockEl.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
     labelEl.textContent='TID KVAR';
-    subEl.textContent=`Sedan ${coachState.extraLaps} extra varv`;
+    subEl.textContent=`Sedan +${coachState.extraLaps}v`;
   } else {
     const active=coachState.riders.filter(r=>!r.waiting);
-    const remTotal=active.reduce((acc,r)=>acc+(r.finished?0:(r.extraLapsRemaining||0)),0);
-    clockEl.textContent=remTotal+' varv';
+    const lbl=coachState.broadcastRound==null?`+${coachState.extraLaps}v`
+            :coachState.broadcastRound===0?'MÅLGÅNG':`${coachState.broadcastRound} varv kvar`;
+    clockEl.textContent=lbl;
     labelEl.textContent='SISTA VARVEN';
-    const breakdown=active.map(r=>r.finished?`${r.name}: ✓`:`${r.name}: ${r.extraLapsRemaining||0}`).join(' · ');
+    const breakdown=active.map(r=>{
+      if(r.finished) return `${r.name}: ✓`;
+      if(r.lastAnnouncedRound==null) return `${r.name}: –`;
+      return `${r.name}: ${r.lastAnnouncedRound}`;
+    }).join(' · ');
     subEl.textContent=breakdown||'–';
   }
 }
