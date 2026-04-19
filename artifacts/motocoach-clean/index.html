@@ -587,6 +587,9 @@
   </div>
 </div>
 
+<!-- RE-LOCK KNAPP (visas under aktiv session när skärmen är upplåst) -->
+<button id="relockBtn" onclick="lockScreen()" style="display:none;position:fixed;right:14px;bottom:18px;z-index:99998;width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,0.78);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:22px;box-shadow:0 6px 18px rgba(0,0,0,0.45);cursor:pointer" title="Lås skärmen igen">🔓</button>
+
 <!-- RIDER FORM MODAL -->
 <div id="riderFormBackdrop" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;padding:20px">
   <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;max-width:420px;width:100%;max-height:90vh;overflow:auto">
@@ -1095,6 +1098,7 @@ function startSession() {
   renderDebugPanel();
   acquireWakeLock();
   if(state.lockEnabled) setTimeout(lockScreen, 350);
+  if(typeof updateRelockBtn==='function') updateRelockBtn();
 }
 async function acquireWakeLock() {
   try {
@@ -1155,6 +1159,8 @@ function stopSession() {
   const cfg=document.getElementById('sessionConfig'); if(cfg) cfg.style.display='';
   const cfgTop=document.getElementById('sessionConfigTop'); if(cfgTop) cfgTop.style.display='';
   releaseWakeLock();
+  if(state.locked) unlockScreen();
+  if(typeof updateRelockBtn==='function') updateRelockBtn();
   const dbg=document.getElementById('crossDebug'); if(dbg) dbg.style.display='none';
   clearInterval(state.timerInterval);
   const btn=document.getElementById('mainBtn');
@@ -2139,9 +2145,12 @@ function toggleCoachSession() {
   renderCoachView();
   showToast(`🏁 Tränarpass igång – ${coachState.lengthMin} min + ${coachState.extraLaps} varv`);
   if(state.lockEnabled) setTimeout(lockScreen, 350);
+  if(typeof updateRelockBtn==='function') updateRelockBtn();
 }
 function stopCoachSession() {
   coachState.session=false;
+  if(state.locked) unlockScreen();
+  if(typeof updateRelockBtn==='function') updateRelockBtn();
   clearInterval(coachState.timer); coachState.timer=null;
   const cfgTop=document.getElementById('coachConfigTop'); if(cfgTop) cfgTop.style.display='';
   saveCoachSessionToHistory();
@@ -2461,6 +2470,7 @@ try { state.lockEnabled = localStorage.getItem('mc_lock_enabled')==='1'; } catch
 function setLockEnabled(v) {
   state.lockEnabled = !!v;
   try { localStorage.setItem('mc_lock_enabled', v?'1':'0'); } catch(e){}
+  if(typeof updateRelockBtn==='function') updateRelockBtn();
 }
 function lockScreen() {
   if(state.locked) return;
@@ -2470,12 +2480,20 @@ function lockScreen() {
   if(pill) pill.style.display='block';
   if(knob) knob.style.transform='translateX(0)';
   document.body.classList.add('screen-locked');
+  updateRelockBtn();
 }
 function unlockScreen() {
   state.locked = false;
   const pill=document.getElementById('lockPill');
   if(pill) pill.style.display='none';
   document.body.classList.remove('screen-locked');
+  updateRelockBtn();
+}
+function updateRelockBtn() {
+  const btn=document.getElementById('relockBtn'); if(!btn) return;
+  const active = (state.session || (typeof coachState!=='undefined' && coachState.session));
+  btn.style.display = (state.lockEnabled && active && !state.locked) ? 'flex' : 'none';
+  btn.style.alignItems='center'; btn.style.justifyContent='center';
 }
 // Globalt block av interaktion när låst – tillåter scroll
 function _isPillTarget(t){ return t && t.closest && t.closest('#lockPill'); }
