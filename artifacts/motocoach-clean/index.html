@@ -309,17 +309,28 @@
 
   <div class="meta-card">
     <div class="meta-field">
+      <label>Pass-längd (minuter)</label>
+      <input class="meta-input" type="number" id="sessionLengthMin" value="20" min="1" max="180" step="1">
+    </div>
+    <div class="meta-field">
+      <label>+ ANTAL VARV (+2V)</label>
+      <input class="meta-input" type="number" id="sessionExtraLaps" value="2" min="0" max="10" step="1">
+    </div>
+  </div>
+
+  <div class="meta-card">
+    <div class="meta-field">
       <label>Sessionsnamn</label>
       <input class="meta-input" type="text" id="sessionNameTop" placeholder="Träning kväll" maxlength="40">
     </div>
     <div class="meta-field">
-      <label>Bana</label>
-      <div class="meta-input" id="trackNameDisplay" style="display:flex;align-items:center;color:var(--text-2);font-style:italic">Ingen bana laddad</div>
-      <input type="hidden" id="trackNameTop">
-    </div>
-    <div class="meta-field">
       <label>Motorcykel</label>
       <select class="meta-input" id="bikeSelectTop"></select>
+    </div>
+    <div class="meta-field" style="grid-column:1 / -1;text-align:center">
+      <label>Bana</label>
+      <div class="meta-input" id="trackNameDisplay" style="display:flex;align-items:center;justify-content:center;color:var(--text-2);font-style:italic">Ingen bana laddad</div>
+      <input type="hidden" id="trackNameTop">
     </div>
   </div>
 
