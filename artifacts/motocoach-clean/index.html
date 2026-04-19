@@ -1131,7 +1131,7 @@ function stopSession() {
   resetSessionView();
 }
 function resetSessionView() {
-  state.lapTimes=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null;
+  state.lapTimes=[]; state.lapSplits=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null;
   state.passTimeUp=false; state.passLapsRemaining=null; state.passFinished=false;
   state.currentLapSplits=[]; state.previousLapSplits=[]; state.recordedPath=[];
   state.nextTotalCalloutIndex=0;
@@ -1142,8 +1142,8 @@ function resetSessionView() {
   const l=document.getElementById('sc-laps'); if(l) l.textContent='0';
   const b=document.getElementById('sc-best'); if(b) b.textContent='—';
   const tot=document.getElementById('sc-total'); if(tot) tot.textContent='—';
-  const list=document.getElementById('lapList'); if(list) list.innerHTML='';
   const ses=document.getElementById('sessionNameTop'); if(ses) ses.value='';
+  renderLapList();
 }
 
 function saveSessionToHistory(meta) {
