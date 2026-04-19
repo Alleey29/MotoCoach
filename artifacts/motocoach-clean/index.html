@@ -15,6 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
   :root, [data-theme="light"] {
     --bg: #ffffff;
@@ -423,7 +424,7 @@
 
   <div class="session-controls">
     <button class="btn btn-start" id="coachMainBtn" onclick="toggleCoachSession()">Starta tränarsession</button>
-    <button class="btn btn-secondary" onclick="addRiderPrompt()">+ Lägg till förare</button>
+    <button class="btn btn-secondary" onclick="openRiderForm()">+ Lägg till förare</button>
   </div>
 
   <div class="line-status">
@@ -492,6 +493,37 @@
 
 <div id="toast"></div>
 <div id="crossingFlash"></div>
+
+<!-- RIDER FORM MODAL -->
+<div id="riderFormBackdrop" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;padding:20px">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;max-width:420px;width:100%;max-height:90vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <div style="font-weight:700;font-size:18px" id="riderFormTitle">Lägg till förare</div>
+      <button class="text-btn-danger" style="padding:4px 10px;font-size:18px" onclick="closeRiderForm()">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div>
+        <label style="font-size:12px;color:var(--text-2);font-weight:600;text-transform:uppercase;display:block;margin-bottom:4px">Förarens namn</label>
+        <input id="rfName" type="text" placeholder="Ex: Jett L" maxlength="40" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font-size:15px">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-2);font-weight:600;text-transform:uppercase;display:block;margin-bottom:4px">Hörsnäckans ID</label>
+        <div style="display:flex;gap:6px">
+          <input id="rfEarpiece" type="text" placeholder="Ex: M10-7" maxlength="40" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font-size:15px;font-family:var(--mono)">
+          <button class="btn btn-secondary" style="padding:10px 12px;white-space:nowrap" onclick="startQrScan()">📷 Skanna QR</button>
+        </div>
+      </div>
+      <div id="qrScannerWrap" style="display:none;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#000">
+        <div id="qrScanner" style="width:100%;min-height:260px"></div>
+        <button class="btn btn-secondary" style="width:100%;border-radius:0" onclick="stopQrScan()">Stäng kamera</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn btn-secondary" style="flex:1" onclick="closeRiderForm()">Avbryt</button>
+        <button class="btn btn-start" style="flex:1" onclick="saveRiderForm()">Spara</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script>
 // ─────────────── MOTOCOACH LOGIC (oförändrat från originalet) ───────────────
@@ -872,6 +904,18 @@ function startSession() {
     showToast('Lägg först in en startlinje på kartan');
     switchTab('map');
     return;
+  }
+  const trackEl=document.getElementById('trackNameTop');
+  const nameEl=document.getElementById('sessionNameTop');
+  const bikeEl=document.getElementById('bikeSelectTop');
+  const track=(trackEl?.value||'').trim();
+  const sname=(nameEl?.value||'').trim();
+  const bikeId=bikeEl?.value||'';
+  if(!track) { showToast('Fyll i bana först'); trackEl?.focus(); return; }
+  if(!sname) { showToast('Fyll i sessionsnamn först'); nameEl?.focus(); return; }
+  if(!bikeId) {
+    if(!state.profile.bikes.length) { showToast('Lägg till en motorcykel i Inställn. först'); switchTab('settings'); return; }
+    showToast('Välj motorcykel först'); bikeEl?.focus(); return;
   }
   state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.lapSplits=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
   state.recordedPath=[]; state.sessionRunStart=Date.now();
@@ -1669,28 +1713,56 @@ function saveCoachRiders() {
   const slim=coachState.riders.map(r=>({id:r.id, name:r.name, earpieceId:r.earpieceId}));
   try { localStorage.setItem('mc_coach_riders', JSON.stringify(slim)); } catch(e){}
 }
-function addRiderPrompt() {
-  if(coachState.riders.length>=10) { showToast('Max 10 förare'); return; }
-  const earpiece=prompt('Hörsnäckans ID (t.ex. M10-7):'); if(earpiece===null) return;
-  const eid=earpiece.trim(); if(!eid) { showToast('ID krävs'); return; }
-  const name=prompt('Förarens namn (t.ex. Jett L):',''); if(name===null) return;
-  const nm=name.trim()||eid;
-  coachState.riders.push({id:'r'+Date.now(), name:nm, earpieceId:eid, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[]});
-  saveCoachRiders(); renderCoachView();
+let _riderFormEditId=null, _qrScanner=null;
+function openRiderForm(editId) {
+  if(!editId && coachState.riders.length>=10) { showToast('Max 10 förare'); return; }
+  _riderFormEditId=editId||null;
+  const r=editId?coachState.riders.find(x=>x.id===editId):null;
+  document.getElementById('riderFormTitle').textContent=r?'Redigera förare':'Lägg till förare';
+  document.getElementById('rfName').value=r?r.name:'';
+  document.getElementById('rfEarpiece').value=r?r.earpieceId:'';
+  document.getElementById('riderFormBackdrop').style.display='flex';
+  setTimeout(()=>document.getElementById('rfName').focus(),50);
+}
+function closeRiderForm() {
+  stopQrScan();
+  document.getElementById('riderFormBackdrop').style.display='none';
+  _riderFormEditId=null;
+}
+function saveRiderForm() {
+  const name=document.getElementById('rfName').value.trim();
+  const earpiece=document.getElementById('rfEarpiece').value.trim();
+  if(!earpiece) { showToast('Hörsnäckans ID krävs'); return; }
+  const finalName=name||earpiece;
+  if(_riderFormEditId) {
+    const r=coachState.riders.find(x=>x.id===_riderFormEditId);
+    if(r) { r.name=finalName; r.earpieceId=earpiece; }
+  } else {
+    coachState.riders.push({id:'r'+Date.now(), name:finalName, earpieceId:earpiece, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[]});
+  }
+  saveCoachRiders(); closeRiderForm(); renderCoachView();
+  showToast('✓ Sparat');
+}
+function startQrScan() {
+  if(typeof Html5Qrcode==='undefined') { showToast('QR-bibliotek laddar – försök igen om en sekund'); return; }
+  document.getElementById('qrScannerWrap').style.display='block';
+  if(_qrScanner) return;
+  _qrScanner=new Html5Qrcode('qrScanner');
+  _qrScanner.start({facingMode:'environment'},{fps:10, qrbox:{width:220,height:220}},
+    text=>{ document.getElementById('rfEarpiece').value=text.trim(); stopQrScan(); showToast('✓ ID inläst: '+text.trim()); },
+    ()=>{}
+  ).catch(err=>{ showToast('Kameran nekades'); _qrScanner=null; document.getElementById('qrScannerWrap').style.display='none'; });
+}
+function stopQrScan() {
+  document.getElementById('qrScannerWrap').style.display='none';
+  if(_qrScanner) { _qrScanner.stop().then(()=>_qrScanner.clear()).catch(()=>{}).finally(()=>{ _qrScanner=null; }); }
 }
 function deleteRider(id) {
   if(!confirm('Ta bort föraren?')) return;
   coachState.riders=coachState.riders.filter(r=>r.id!==id);
   saveCoachRiders(); renderCoachView();
 }
-function renameRider(id) {
-  const r=coachState.riders.find(x=>x.id===id); if(!r) return;
-  const earpiece=prompt('Hörsnäckans ID:', r.earpieceId); if(earpiece===null) return;
-  const name=prompt('Förarens namn:', r.name); if(name===null) return;
-  r.earpieceId=earpiece.trim()||r.earpieceId;
-  r.name=name.trim()||r.earpieceId;
-  saveCoachRiders(); renderCoachView();
-}
+function renameRider(id) { openRiderForm(id); }
 function toggleCoachSession() {
   if(coachState.session) return stopCoachSession();
   if(!coachState.riders.length) { showToast('Lägg till minst en förare'); return; }
