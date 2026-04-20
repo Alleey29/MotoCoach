@@ -469,16 +469,16 @@
 </div>
 
 <!-- COACH VIEW -->
-<div class="view" id="view-coach">
+<div class="view" id="view-coach" style="display:flex;flex-direction:column">
 
-  <!-- LIVE COACH: connect riders' phones (visas överst för synlighet) -->
-  <div id="liveCoachCard" style="margin-bottom:14px;background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:14px;color:#fff">
+  <!-- LIVE COACH: connect riders' phones -->
+  <div id="liveCoachCard" style="order:1;margin-bottom:14px;background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:14px;color:#fff">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
       <div style="font-size:11px;font-weight:700;letter-spacing:1.5px">🌐 LIVE PASS – ANSLUT FÖRARES TELEFONER</div>
       <span id="liveStatusPill" style="font-size:10px;padding:3px 8px;border-radius:999px;background:#333;color:#bbb;letter-spacing:0.5px">EJ STARTAT</span>
     </div>
     <div id="liveBeforeStart" style="font-size:13px;color:#bbb;line-height:1.45;margin-bottom:10px">
-      Skapa ett live-pass och låt förarna ansluta från sina egna telefoner. Pass-typ, längd och +varv ställer du in i ⚙ <b>TRÄNAR-INSTÄLLNINGAR</b> nedan.
+      Skapa ett live-pass och låt förarna ansluta från sina egna telefoner. Pass-typ, längd och +varv ställer du in i ⚙ <b>TRÄNAR-INSTÄLLNINGAR</b> ovan.
     </div>
     <button id="liveCreateBtn" onclick="liveCoachStart()" style="width:100%;padding:14px;border:none;border-radius:12px;background:#dc2626;color:#fff;font-weight:700;font-size:15px;letter-spacing:1px;cursor:pointer">🚀 Skapa live-pass</button>
 
@@ -506,7 +506,7 @@
     </div>
   </div>
 
-  <div id="coachConfigTop" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px">
+  <div id="coachConfigTop" style="order:0;background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
       <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ TRÄNAR-INSTÄLLNINGAR</div>
       <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">döljs vid sessionsstart</div>
