@@ -470,41 +470,6 @@
 <!-- COACH VIEW -->
 <div class="view" id="view-coach">
 
-  <!-- LIVE COACH: connect riders' phones (visas överst för synlighet) -->
-  <div id="liveCoachCard" style="margin-bottom:14px;background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:14px;color:#fff">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px">🌐 LIVE PASS – ANSLUT FÖRARES TELEFONER</div>
-      <span id="liveStatusPill" style="font-size:10px;padding:3px 8px;border-radius:999px;background:#333;color:#bbb;letter-spacing:0.5px">EJ STARTAT</span>
-    </div>
-    <div id="liveBeforeStart" style="font-size:13px;color:#bbb;line-height:1.45;margin-bottom:10px">
-      Skapa ett live-pass och låt förarna ansluta från sina egna telefoner. Pass-typ, längd och +varv ställer du in i ⚙ <b>TRÄNAR-INSTÄLLNINGAR</b> nedan.
-    </div>
-    <button id="liveCreateBtn" onclick="liveCoachStart()" style="width:100%;padding:14px;border:none;border-radius:12px;background:#dc2626;color:#fff;font-weight:700;font-size:15px;letter-spacing:1px;cursor:pointer">🚀 Skapa live-pass</button>
-
-    <div id="liveSessionInfo" style="display:none;margin-top:10px">
-      <div style="display:flex;gap:12px;align-items:flex-start;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:14px">
-        <div style="flex:1;min-width:0">
-          <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:4px">SESSIONSKOD</div>
-          <div id="liveCodeDisplay" style="font-family:var(--mono);font-size:42px;font-weight:800;letter-spacing:6px;color:#fff;line-height:1">––––</div>
-          <div style="font-size:11px;color:#9ca3af;margin-top:8px;line-height:1.4">Säg koden eller låt föraren scanna →</div>
-          <div id="liveJoinUrl" style="font-size:10px;color:#dc2626;margin-top:6px;font-family:var(--mono);word-break:break-all"></div>
-        </div>
-        <div id="liveQrBox" style="width:140px;height:140px;flex-shrink:0;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:6px"></div>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:8px">
-        <button onclick="liveCoachShare()" style="flex:1;padding:10px;border:1px solid #2a2a2a;border-radius:10px;background:#111;color:#fff;font-weight:600;font-size:12px;cursor:pointer">📤 Dela länk</button>
-        <button onclick="liveCoachCopyCode()" style="flex:1;padding:10px;border:1px solid #2a2a2a;border-radius:10px;background:#111;color:#fff;font-weight:600;font-size:12px;cursor:pointer">📋 Kopiera kod</button>
-        <button onclick="liveCoachStop()" style="padding:10px 14px;border:1px solid rgba(220,38,38,0.5);border-radius:10px;background:transparent;color:#dc2626;font-weight:700;font-size:12px;cursor:pointer">Avsluta</button>
-      </div>
-
-      <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center">
-        <div style="font-size:11px;letter-spacing:1.5px;font-weight:700;color:#fff">ANSLUTNA FÖRARE</div>
-        <span id="liveRiderCount" style="font-size:11px;color:#9ca3af">0 anslutna</span>
-      </div>
-      <div id="liveRidersList" style="margin-top:8px;display:flex;flex-direction:column;gap:8px"></div>
-    </div>
-  </div>
-
   <details id="coachConfigTop" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px;color:#fff">
     <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;margin-bottom:0">
       <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ TRÄNAR-INSTÄLLNINGAR</div>
@@ -556,6 +521,41 @@
     </details>
   </details>
 
+
+  <!-- LIVE COACH: connect riders' phones -->
+  <div id="liveCoachCard" style="margin-bottom:14px;background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:14px;color:#fff">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px">🌐 LIVE PASS – ANSLUT FÖRARES TELEFONER</div>
+      <span id="liveStatusPill" style="font-size:10px;padding:3px 8px;border-radius:999px;background:#333;color:#bbb;letter-spacing:0.5px">EJ STARTAT</span>
+    </div>
+    <div id="liveBeforeStart" style="font-size:13px;color:#bbb;line-height:1.45;margin-bottom:10px">
+      Skapa ett live-pass och låt förarna ansluta från sina egna telefoner. Pass-typ, längd och +varv ställer du in i ⚙ <b>TRÄNAR-INSTÄLLNINGAR</b> ovan.
+    </div>
+    <button id="liveCreateBtn" onclick="liveCoachStart()" style="width:100%;padding:14px;border:none;border-radius:12px;background:#dc2626;color:#fff;font-weight:700;font-size:15px;letter-spacing:1px;cursor:pointer">🚀 Skapa live-pass</button>
+
+    <div id="liveSessionInfo" style="display:none;margin-top:10px">
+      <div style="display:flex;gap:12px;align-items:flex-start;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:14px">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:4px">SESSIONSKOD</div>
+          <div id="liveCodeDisplay" style="font-family:var(--mono);font-size:42px;font-weight:800;letter-spacing:6px;color:#fff;line-height:1">––––</div>
+          <div style="font-size:11px;color:#9ca3af;margin-top:8px;line-height:1.4">Säg koden eller låt föraren scanna →</div>
+          <div id="liveJoinUrl" style="font-size:10px;color:#dc2626;margin-top:6px;font-family:var(--mono);word-break:break-all"></div>
+        </div>
+        <div id="liveQrBox" style="width:140px;height:140px;flex-shrink:0;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:6px"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button onclick="liveCoachShare()" style="flex:1;padding:10px;border:1px solid #2a2a2a;border-radius:10px;background:#111;color:#fff;font-weight:600;font-size:12px;cursor:pointer">📤 Dela länk</button>
+        <button onclick="liveCoachCopyCode()" style="flex:1;padding:10px;border:1px solid #2a2a2a;border-radius:10px;background:#111;color:#fff;font-weight:600;font-size:12px;cursor:pointer">📋 Kopiera kod</button>
+        <button onclick="liveCoachStop()" style="padding:10px 14px;border:1px solid rgba(220,38,38,0.5);border-radius:10px;background:transparent;color:#dc2626;font-weight:700;font-size:12px;cursor:pointer">Avsluta</button>
+      </div>
+
+      <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center">
+        <div style="font-size:11px;letter-spacing:1.5px;font-weight:700;color:#fff">ANSLUTNA FÖRARE</div>
+        <span id="liveRiderCount" style="font-size:11px;color:#9ca3af">0 anslutna</span>
+      </div>
+      <div id="liveRidersList" style="margin-top:8px;display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
   <div class="timer-card" style="text-align:center">
     <div class="timer-label" id="coachClockLabel">PASS-KLOCKA</div>
     <div class="timer" id="coachClock" style="font-size:64px">--:--</div>
