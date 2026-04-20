@@ -1,0 +1,3419 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MotoCoach">
+<meta name="theme-color" content="#dc2626">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="favicon.svg">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<title>MotoCoach</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<style>
+  :root, [data-theme="light"] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f6f6f7;
+    --surface-3: #ececee;
+    --border: #e5e5e7;
+    --border-strong: #d1d1d6;
+    --text: #0a0a0a;
+    --text-2: #3a3a3c;
+    --muted: #8e8e93;
+    --red: #dc2626;
+    --red-dark: #b91c1c;
+    --red-soft: #fef2f2;
+    --green: #15803d;
+    --green-soft: #f0fdf4;
+    --inverse-bg: #0a0a0a;
+    --inverse-fg: #ffffff;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+  }
+  [data-theme="dark"] {
+    --bg: #0b0b0d;
+    --surface: #16161a;
+    --surface-2: #1e1e23;
+    --surface-3: #2a2a30;
+    --border: #2a2a30;
+    --border-strong: #3a3a42;
+    --text: #f5f5f7;
+    --text-2: #c7c7cc;
+    --muted: #8e8e93;
+    --red: #ef4444;
+    --red-dark: #dc2626;
+    --red-soft: #2a1414;
+    --green: #22c55e;
+    --green-soft: #14241a;
+    --inverse-bg: #f5f5f7;
+    --inverse-fg: #0a0a0a;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+    --shadow: 0 1px 3px rgba(0,0,0,0.4);
+    --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  [data-theme="racing"] {
+    --bg: #0e0e10;
+    --surface: #18181b;
+    --surface-2: #1f1f23;
+    --surface-3: #2b2b30;
+    --border: #2b2b30;
+    --border-strong: #3a3a42;
+    --text: #fafafa;
+    --text-2: #d4d4d8;
+    --muted: #a1a1aa;
+    --red: #ff6a00;
+    --red-dark: #e85d00;
+    --red-soft: #2a1607;
+    --green: #00e676;
+    --green-soft: #0a2417;
+    --inverse-bg: #fafafa;
+    --inverse-fg: #0e0e10;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
+    --shadow: 0 2px 6px rgba(0,0,0,0.5);
+    --shadow-lg: 0 10px 30px rgba(0,0,0,0.6);
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; padding:0; height:100%; background:var(--bg); color:var(--text); font-family:var(--font); -webkit-font-smoothing:antialiased; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; height:100vh; height:100dvh; }
+  button, input, select { font-family:inherit; }
+  button { cursor:pointer; }
+
+  /* HEADER */
+  .header { padding:calc(var(--safe-top) + 14px) 18px 12px; display:flex; align-items:center; justify-content:space-between; background:var(--bg); border-bottom:1px solid var(--border); flex-shrink:0; z-index:100; }
+  .logo { font-size:18px; font-weight:800; letter-spacing:-0.3px; color:var(--text); }
+  .logo span { color:var(--red); }
+  .gps-pill { display:flex; align-items:center; gap:6px; background:var(--surface-2); border:1px solid var(--border); border-radius:999px; padding:6px 12px; font-family:var(--mono); font-size:11px; color:var(--text-2); cursor:pointer; }
+  .gps-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); }
+  .gps-dot.weak { background:#f59e0b; animation:pulse 1.4s infinite; }
+  .gps-dot.ok { background:var(--green); }
+  .gps-dot.bad { background:var(--red); animation:pulse 1.4s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+  /* TABS */
+  .tabs { display:flex; background:var(--bg); border-bottom:1px solid var(--border); flex-shrink:0; padding:0 8px; gap:2px; overflow-x:auto; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { background:none; border:none; padding:14px 14px 12px; font-size:12px; font-weight:600; letter-spacing:0.3px; color:var(--muted); border-bottom:2px solid transparent; transition:all 0.15s; flex-shrink:0; }
+  .tab.active { color:var(--red); border-bottom-color:var(--red); }
+
+  /* VIEWS */
+  .view { flex:1; overflow-y:auto; display:none; padding:18px; padding-bottom:calc(var(--safe-bottom) + 24px); }
+  .view.active { display:block; }
+  .view#view-map { padding:0; display:none; flex-direction:column; }
+  .view#view-map.active { display:flex; }
+
+  /* SESSION */
+  .timer-card { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:24px 18px 20px; text-align:center; margin-bottom:14px; box-shadow:var(--shadow-sm); }
+  .timer-label { font-size:10px; font-weight:600; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; margin-bottom:6px; }
+  .big-time { font-family:var(--mono); font-size:64px; font-weight:700; letter-spacing:-1.5px; color:var(--text); line-height:1; transition:color .25s; }
+  .big-time.running { color:var(--red); }
+  .big-time.flash-green { color:var(--green); }
+  .big-time.flash-red { color:var(--red); }
+  .delta-row { margin-top:10px; min-height:18px; }
+  .delta-val { font-family:var(--mono); font-size:13px; font-weight:500; color:var(--muted); }
+  .delta-val.faster { color:var(--green); }
+  .delta-val.slower { color:var(--red); }
+
+  .stats-row { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px; }
+  .stat-cell { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px 8px; text-align:center; }
+  .sc-label { font-size:9px; font-weight:600; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; margin-bottom:4px; }
+  .sc-val { font-family:var(--mono); font-size:18px; font-weight:600; color:var(--text); }
+  .sc-val.green { color:var(--green); }
+  .sc-val.red { color:var(--red); }
+
+  .meta-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:14px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .meta-field label { display:block; font-size:9px; font-weight:600; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; margin-bottom:6px; }
+  .meta-input { width:100%; background:var(--surface-2); border:1px solid transparent; color:var(--text); border-radius:10px; padding:10px 12px; font-size:14px; font-weight:500; outline:none; transition:all 0.15s; }
+  .meta-input:focus { background:var(--bg); border-color:var(--red); }
+  .meta-input::placeholder { color:var(--muted); font-weight:400; }
+
+  .session-controls { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+  .btn { padding:16px 12px; border-radius:14px; border:none; font-size:13px; font-weight:700; letter-spacing:0.4px; text-transform:uppercase; transition:transform 0.08s, box-shadow 0.15s, background 0.15s; }
+  .btn:active { transform:scale(0.97); }
+  .btn-start { background:var(--red); color:#fff; box-shadow:0 1px 2px rgba(220,38,38,0.3); }
+  .btn-start:hover { background:var(--red-dark); }
+  .btn-stop { background:var(--inverse-bg); color:var(--inverse-fg); }
+  .btn-secondary { background:var(--surface-2); color:var(--text); border:1px solid var(--border); }
+  .btn-secondary:disabled { opacity:0.4; cursor:not-allowed; }
+
+  .line-status { display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:13px; color:var(--text-2); }
+  .line-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .line-dot.unset { background:var(--muted); }
+  .line-dot.set { background:var(--green); }
+  .line-status strong { color:var(--red); font-weight:700; }
+
+  .lap-section-title { font-size:10px; font-weight:600; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; margin:6px 0 8px; padding-left:2px; }
+  .lap-row { display:grid; grid-template-columns:32px 1fr auto auto; gap:12px; align-items:center; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:6px; transition:all 0.2s; }
+  .lap-row.is-faster { background:rgba(22,163,74,0.18); border-color:rgba(22,163,74,0.55); }
+  .lap-row.is-slower { background:rgba(220,38,38,0.15); border-color:rgba(220,38,38,0.5); }
+  .lap-row.is-best { border-color:var(--green); background:var(--green-soft); }
+  .lap-row.is-new { animation:newLap 0.6s ease; }
+  @keyframes newLap { 0%{transform:translateY(-6px); opacity:0;} 100%{transform:translateY(0); opacity:1;} }
+  .lap-num { font-family:var(--mono); font-size:11px; font-weight:600; color:var(--muted); }
+  .lap-time { font-family:var(--mono); font-size:16px; font-weight:600; color:var(--text); }
+  .lap-delta { font-family:var(--mono); font-size:12px; font-weight:500; }
+  .lap-delta.faster { color:var(--green); }
+  .lap-delta.slower { color:var(--red); }
+  .lap-badge { font-size:9px; font-weight:700; letter-spacing:1px; padding:3px 7px; border-radius:999px; background:var(--green); color:#fff; }
+  .empty-state { text-align:center; padding:40px 20px; color:var(--muted); font-size:13px; }
+
+  /* MAP */
+  #map { flex:1; min-height:0; background:var(--surface-2); }
+  .map-panel { background:var(--surface); border-top:1px solid var(--border); padding:14px 16px calc(var(--safe-bottom) + 14px); flex-shrink:0; }
+  .calib-master { width:100%; padding:14px; border:none; border-radius:14px; font-size:13px; font-weight:700; letter-spacing:0.4px; text-transform:uppercase; transition:all 0.15s; margin-bottom:10px; }
+  .calib-master.uncal { background:var(--red); color:#fff; }
+  .calib-master.uncal:active { background:var(--red-dark); }
+  .calib-master.calibrated { background:var(--green-soft); color:var(--green); border:1px solid var(--green); }
+  .draw-mode-badge { background:#fef9c3; border:1px solid #facc15; color:#854d0e; padding:8px 12px; border-radius:10px; font-size:11px; font-weight:600; letter-spacing:0.3px; text-align:center; margin-bottom:10px; display:flex; align-items:center; justify-content:center; gap:8px; }
+  .draw-dot { width:8px; height:8px; border-radius:50%; background:#facc15; animation:pulse 1s infinite; }
+  .map-instr { font-size:12px; color:var(--text-2); margin-bottom:12px; line-height:1.5; }
+  .map-instr strong { color:var(--text); font-weight:700; }
+  .line-coord-list { margin-bottom:12px; }
+  .line-coord-row { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--border); border-radius:10px; margin-bottom:5px; cursor:pointer; transition:all 0.15s; background:var(--surface); }
+  .line-coord-row.selected { border-color:var(--red); background:var(--red-soft); }
+  .line-coord-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+  .line-coord-label { font-size:10px; font-weight:700; letter-spacing:0.5px; color:var(--text-2); width:38px; flex-shrink:0; }
+  .line-coord-text { font-family:var(--mono); font-size:9.5px; color:var(--muted); flex:1; word-break:break-all; line-height:1.4; }
+  .map-btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .map-btn { padding:12px; border:none; border-radius:10px; font-size:12px; font-weight:700; letter-spacing:0.3px; text-transform:uppercase; transition:all 0.15s; }
+  .map-btn-start { background:var(--red); color:#fff; }
+  .map-btn-start:disabled { background:var(--surface-3); color:var(--muted); }
+  .map-btn-split { background:var(--inverse-bg); color:var(--inverse-fg); }
+  .map-btn-split:disabled { background:var(--surface-3); color:var(--muted); }
+  .map-btn-secondary { background:var(--surface-2); color:var(--text); border:1px solid var(--border); }
+  .map-btn-danger { background:#fff; color:var(--red); border:1px solid var(--red); }
+
+  /* STATS */
+  .stats-hero { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:22px; text-align:center; margin-bottom:14px; }
+  .stats-hero-label { font-size:10px; font-weight:600; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; margin-bottom:8px; }
+  .stats-pb { font-family:var(--mono); font-size:38px; font-weight:700; color:var(--red); letter-spacing:-1px; }
+  .stats-pb-track { font-size:12px; color:var(--text-2); margin-top:6px; }
+  .chart-wrap { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:14px; }
+  .chart-title { font-size:10px; font-weight:600; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; margin-bottom:12px; }
+  .bar-chart { display:flex; gap:5px; height:120px; align-items:flex-end; }
+  .bar-wrap { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .bar { width:100%; border-radius:6px 6px 0 0; background:var(--surface-3); transition:all 0.3s; }
+  .bar.is-best { background:var(--green); }
+  .bar.normal { background:var(--red); }
+  .bar-num { font-family:var(--mono); font-size:9px; color:var(--muted); }
+  .stats-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .stat-box { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; text-align:center; }
+  .sb-label { font-size:9px; font-weight:600; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; margin-bottom:4px; }
+  .sb-val { font-family:var(--mono); font-size:18px; font-weight:600; color:var(--text); }
+  .sb-val.green { color:var(--green); }
+  .sb-val.red { color:var(--red); }
+
+  /* HISTORY */
+  .view-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .view-title { font-size:18px; font-weight:800; color:var(--text); letter-spacing:-0.3px; }
+  .text-btn-danger { background:transparent; border:1px solid var(--red); color:var(--red); padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; letter-spacing:0.3px; text-transform:uppercase; }
+  .history-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; box-shadow:var(--shadow-sm); }
+  .swipe-row { position:relative; margin-bottom:10px; overflow:hidden; border-radius:14px; }
+  .swipe-bg { position:absolute; inset:0; background:var(--red); border-radius:14px; display:flex; align-items:center; justify-content:flex-end; padding-right:22px; color:#fff; font-weight:700; font-size:13px; letter-spacing:1.5px; pointer-events:none; }
+  .swipe-row > .history-card { position:relative; transition:transform 0.22s ease; touch-action:pan-y; }
+  .swipe-row.swiping > .history-card { transition:none; }
+  .hist-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; }
+  .hist-track { font-size:16px; font-weight:700; color:var(--text); letter-spacing:-0.2px; }
+  .hist-name { font-size:12px; font-weight:600; color:var(--red); margin-top:2px; }
+  .hist-meta { font-family:var(--mono); font-size:10px; color:var(--muted); margin-top:4px; letter-spacing:0.3px; }
+  .hist-x { background:transparent; border:none; color:var(--muted); font-size:18px; padding:0 4px; line-height:1; }
+  .hist-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; }
+  .hist-stat { background:var(--surface-2); border-radius:8px; padding:8px; text-align:center; }
+  .hist-stat-label { font-family:var(--mono); font-size:9px; color:var(--muted); letter-spacing:1px; }
+  .hist-stat-val { font-family:var(--mono); font-size:14px; font-weight:600; margin-top:2px; }
+  .hist-laps-toggle { cursor:pointer; font-size:11px; color:var(--text-2); font-weight:600; letter-spacing:0.5px; padding:6px 0; }
+  .hist-lap-row { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border); font-family:var(--mono); font-size:12px; }
+  .hist-lap-row.best { color:var(--green); font-weight:600; }
+
+  /* SETTINGS */
+  .settings-section { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:12px; }
+  .settings-title { font-size:11px; font-weight:700; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin-bottom:12px; }
+  .field-label { font-size:10px; font-weight:600; letter-spacing:1px; color:var(--muted); text-transform:uppercase; margin:10px 0 6px; }
+  .field-input { width:100%; background:var(--surface-2); border:1px solid transparent; border-radius:10px; padding:11px 13px; font-size:14px; color:var(--text); outline:none; transition:all 0.15s; }
+  .field-input:focus { background:var(--bg); border-color:var(--red); }
+  .toggle-row { display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-top:1px solid var(--border); }
+  .toggle-row:first-child { border-top:none; padding-top:0; }
+  .toggle-label { font-size:14px; font-weight:600; color:var(--text); }
+  .toggle-sub { font-size:11px; color:var(--muted); margin-top:2px; }
+  .toggle { position:relative; width:46px; height:26px; flex-shrink:0; }
+  .toggle input { opacity:0; width:0; height:0; }
+  .toggle-track { position:absolute; inset:0; background:var(--surface-3); border-radius:999px; transition:0.2s; }
+  .toggle-thumb { position:absolute; top:3px; left:3px; width:20px; height:20px; background:#fff; border-radius:50%; transition:0.2s; box-shadow:0 1px 3px rgba(0,0,0,0.2); }
+  .toggle input:checked + .toggle-track { background:var(--red); }
+  .toggle input:checked + .toggle-track + .toggle-thumb { left:23px; }
+
+  /* TOAST + FLASH */
+  #toast { position:fixed; bottom:calc(var(--safe-bottom) + 80px); left:50%; transform:translateX(-50%) translateY(20px); background:var(--text); color:#fff; padding:12px 18px; border-radius:999px; font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:all 0.25s; z-index:9999; box-shadow:var(--shadow-lg); max-width:90%; text-align:center; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  #crossingFlash { position:fixed; inset:0; background:var(--red); opacity:0; pointer-events:none; z-index:9998; transition:opacity 0.1s; }
+  #crossingFlash.active { opacity:0.18; }
+
+  /* CALIB MODAL */
+  #calibModal { display:none; position:fixed; inset:0; background:rgba(10,10,10,0.5); backdrop-filter:blur(4px); z-index:9999; flex-direction:column; align-items:center; justify-content:center; padding:24px; }
+  .calib-card { background:var(--surface); border-radius:20px; padding:28px 24px; text-align:center; max-width:300px; width:100%; box-shadow:var(--shadow-lg); }
+  .calib-title { font-size:18px; font-weight:700; color:var(--text); margin-bottom:6px; }
+  .calib-sub { font-size:12px; color:var(--muted); margin-bottom:20px; }
+  .calib-ring-wrap { position:relative; width:90px; height:90px; margin:0 auto 16px; }
+  .calib-pct { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:14px; font-weight:600; color:var(--red); }
+  .calib-note { font-size:11px; color:var(--muted); margin-bottom:18px; }
+  .calib-cancel { background:transparent; border:1px solid var(--border); color:var(--text-2); padding:10px 20px; border-radius:10px; font-size:12px; font-weight:600; letter-spacing:0.3px; text-transform:uppercase; }
+
+  .leaflet-container { font-family:var(--font); }
+
+  /* THEME PICKER */
+  .theme-picker { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .theme-opt { background:var(--surface-2); border:2px solid transparent; border-radius:12px; padding:12px 6px; display:flex; flex-direction:column; align-items:center; gap:8px; transition:all 0.15s; }
+  .theme-opt.active { border-color:var(--red); background:var(--red-soft); }
+  .theme-swatch { width:40px; height:40px; border-radius:50%; box-shadow:0 1px 3px rgba(0,0,0,0.2); }
+  .theme-name { font-size:12px; font-weight:600; color:var(--text); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">moto<span>coach</span></div>
+  <div class="gps-pill" onclick="requestGPS()">
+    <div class="gps-dot" id="gpsDot"></div>
+    <span id="gpsLabel">Tryck för GPS</span>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('session')">Session</button>
+  <button class="tab" onclick="switchTab('map')">Karta</button>
+  <button class="tab" onclick="switchTab('coach')">Tränare</button>
+  <button class="tab" onclick="switchTab('history')">Historik</button>
+  <button class="tab" onclick="switchTab('settings')">Profil</button>
+</div>
+
+<!-- SESSION VIEW -->
+<div class="view active" id="view-session">
+  <div id="sessionConfigTop" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ SESSIONS-INSTÄLLNINGAR</div>
+      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">döljs vid sessionsstart</div>
+    </div>
+    <label style="display:flex;align-items:center;gap:10px;background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:12px 14px;margin-bottom:14px;cursor:pointer;color:#fff">
+      <input type="checkbox" id="useStructuredPass" style="width:18px;height:18px;accent-color:var(--red);cursor:pointer">
+      <span style="font-weight:600;font-size:14px">Ange pass (körtid + extra varv)</span>
+    </label>
+    <div class="meta-card" id="sessionPassCard" style="display:none;background:#111;border-color:#2a2a2a">
+      <div class="meta-field">
+        <label>Pass-längd (minuter)</label>
+        <input class="meta-input" type="number" id="sessionLengthMin" value="20" min="1" max="180" step="1">
+      </div>
+      <div class="meta-field">
+        <label>+ ANTAL VARV (+2V)</label>
+        <input class="meta-input" type="number" id="sessionExtraLaps" value="2" min="0" max="10" step="1">
+      </div>
+    </div>
+    <div class="meta-card" style="background:#111;border-color:#2a2a2a">
+      <div class="meta-field">
+        <label>Sessionsnamn</label>
+        <input class="meta-input" type="text" id="sessionNameTop" placeholder="Träning kväll" maxlength="40">
+      </div>
+      <div class="meta-field">
+        <label>Motorcykel</label>
+        <select class="meta-input" id="bikeSelectTop"></select>
+      </div>
+      <div class="meta-field" style="grid-column:1 / -1;text-align:center">
+        <label>Bana</label>
+        <div class="meta-input" id="trackNameDisplay" style="display:flex;align-items:center;justify-content:center;color:#9ca3af;font-style:italic">Ingen bana laddad</div>
+        <input type="hidden" id="trackNameTop">
+      </div>
+    </div>
+
+    <details class="settings-section" style="margin-bottom:0;background:#111;border-color:#2a2a2a;color:#fff">
+      <summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;color:#fff">🎧 Röstcoach<span style="font-size:11px;color:#9ca3af;font-weight:400">justera ▾</span></summary>
+      <div style="margin-top:10px">
+        <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="v-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="v-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="field-label">Jämför varv mot</div>
+        <select class="field-input" id="comparisonModeInput"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option><option value="fixed">Fast måltid</option></select>
+        <div class="field-label">Måltid (används vid Fast måltid – t.ex. 1:23.4 eller 83.4)</div>
+        <input class="field-input" type="text" id="targetLapInput" value="" placeholder="t.ex. 1:23.4">
+        <div class="field-label">Jämför mellantider mot</div>
+        <select class="field-input" id="splitCmpInput"><option value="previous">Föregående varvs samma mellantid</option><option value="best">Snabbaste mellantid</option></select>
+        <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Nytt personbästa</div><div class="toggle-sub">Fira när du slår rekordet</div></div><label class="toggle"><input type="checkbox" id="v-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="field-label">Säg total körtid efter minuter</div>
+        <input class="field-input" type="text" id="totalCalloutInput" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
+      </div>
+    </details>
+  </div>
+  <div class="timer-card">
+    <div class="timer-label">Aktuellt varv</div>
+    <div class="big-time" id="bigTimer">00:00.0</div>
+    <div class="delta-row"><div class="delta-val" id="deltaVsBest">— vs bästa</div></div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-cell"><div class="sc-label">Varv</div><div class="sc-val red" id="sc-laps">0</div></div>
+    <div class="stat-cell"><div class="sc-label">Bästa</div><div class="sc-val green" id="sc-best">—</div></div>
+    <div class="stat-cell"><div class="sc-label">Total</div><div class="sc-val" id="sc-total">—</div></div>
+  </div>
+
+  <div class="session-controls">
+    <button class="btn btn-start" id="mainBtn" onclick="toggleSession()">Starta session</button>
+    <button class="btn btn-secondary" onclick="manualLap()" id="manualBtn" disabled>Manuellt varv</button>
+  </div>
+
+  <div class="lap-section-title">Varvtider</div>
+  <div id="lapList"><div class="empty-state">Starta en session för att börja mäta</div></div>
+
+  <div id="sessionConfig" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-top:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ RÖST & LINJE</div>
+      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">döljs vid sessionsstart</div>
+    </div>
+    <div class="line-status" style="background:#111;border-color:#2a2a2a;color:#fff">
+      <div class="line-dot unset" id="lineDot"></div>
+      <div class="line-text" id="lineText" style="color:#fff">Ingen startlinje – gå till <strong>Karta</strong></div>
+    </div>
+    <div id="crossDebug" style="display:none;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-family:var(--mono);font-size:11px;color:#9ca3af;line-height:1.6;white-space:pre-wrap;">
+      <span id="crossDebugText">–</span>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- MAP VIEW -->
+<div class="view" id="view-map">
+  <div id="map"></div>
+  <div class="map-panel">
+    <button id="calibMasterBtn" class="calib-master uncal" onclick="startCalibration()">📡 Kalibrera GPS</button>
+    <div id="drawModeBadge" style="display:none">
+      <div class="draw-mode-badge"><div class="draw-dot"></div> Ritläge – tap på kartan för att sätta linje</div>
+    </div>
+    <div class="map-instr" id="mapInstrText">Kalibrera GPS först. Rita sedan en <strong>röd startlinje</strong> och upp till <strong>tre mellantider</strong>.</div>
+    <div class="line-coord-list" id="lineCoordList"></div>
+    <div class="map-btns">
+      <button class="map-btn map-btn-start" id="drawStartBtn" onclick="startDrawStartLine()" disabled>Startlinje</button>
+      <button class="map-btn map-btn-split" id="drawSplitBtn" onclick="startDrawSplitLine()" disabled>+ Mellantid</button>
+      <button class="map-btn map-btn-secondary" onclick="centerOnMe()">📡 Centrera</button>
+      <button class="map-btn map-btn-danger" onclick="clearAllLines()">✕ Rensa allt</button>
+      <button class="map-btn map-btn-secondary" onclick="saveCurrentTrackPreset()">💾 Spara bana</button>
+    </div>
+    <div style="display:flex;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px;margin-top:10px">
+      <button id="discCross" type="button" onclick="setTrackDiscipline('cross')" style="flex:1;padding:10px;border:none;border-radius:8px;background:var(--red);color:#fff;font-weight:700;font-size:12px;letter-spacing:1.5px;cursor:pointer">CROSS</button>
+      <button id="discEnduro" type="button" onclick="setTrackDiscipline('enduro')" style="flex:1;padding:10px;border:none;border-radius:8px;background:transparent;color:var(--text-2);font-weight:700;font-size:12px;letter-spacing:1.5px;cursor:pointer">ENDURO</button>
+    </div>
+    <select class="map-btn map-btn-secondary" id="trackPresetSelect" onchange="onTrackPresetSelect(this)" style="width:100%;margin-top:8px;appearance:none;-webkit-appearance:none;cursor:pointer;font-weight:700;text-align:center;text-align-last:center;padding-right:24px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat"><option value="">📂 Ladda bana…</option></select>
+    <button onclick="switchTab('session')" style="width:100%;margin-top:14px;padding:14px;border:none;border-radius:12px;background:rgba(22,163,74,0.18);color:#16a34a;font-weight:700;font-size:15px;letter-spacing:1px;cursor:pointer;border:1px solid rgba(22,163,74,0.55)">✓ KLAR</button>
+  </div>
+</div>
+
+<!-- CALIB MODAL -->
+<div id="calibModal">
+  <div class="calib-card">
+    <div class="calib-title">Kalibrerar GPS…</div>
+    <div class="calib-sub">Stå stilla – samlar 10 mätningar</div>
+    <div class="calib-ring-wrap">
+      <svg width="90" height="90" style="transform:rotate(-90deg)">
+        <circle cx="45" cy="45" r="38" fill="none" stroke="#ececee" stroke-width="6"/>
+        <circle id="calibRing" cx="45" cy="45" r="38" fill="none" stroke="#dc2626" stroke-width="6" stroke-dasharray="239" stroke-dashoffset="239" stroke-linecap="round" style="transition:stroke-dashoffset 0.3s"/>
+      </svg>
+      <div class="calib-pct" id="calibProgress">0%</div>
+    </div>
+    <div class="calib-note">Filtrerar 7 bästa av 10 för maximal precision</div>
+    <button class="calib-cancel" onclick="cancelCalibration()">Avbryt</button>
+  </div>
+</div>
+
+<!-- HISTORY VIEW -->
+<div class="view" id="view-history">
+  <div style="display:flex;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:6px;margin-bottom:14px">
+    <button id="histModeSession" onclick="setHistoryMode('session')" style="flex:1;padding:10px;border:none;border-radius:10px;background:var(--red);color:#fff;font-weight:700;font-size:13px;letter-spacing:1px;cursor:pointer">SESSION</button>
+    <button id="histModeCoach" onclick="setHistoryMode('coach')" style="flex:1;padding:10px;border:none;border-radius:10px;background:transparent;color:var(--text-2);font-weight:700;font-size:13px;letter-spacing:1px;cursor:pointer">TRÄNARE</button>
+  </div>
+  <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="text-btn-danger" id="histClearBtn" onclick="clearHistoryByMode()">Rensa historik</button></div>
+  <div id="unifiedHistoryList"></div>
+</div>
+
+<!-- COACH VIEW -->
+<div class="view" id="view-coach">
+  <div id="coachConfigTop" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ TRÄNAR-INSTÄLLNINGAR</div>
+      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">döljs vid sessionsstart</div>
+    </div>
+
+    <div class="meta-card" id="coachLengthCard" style="background:#111;border-color:#2a2a2a">
+      <div class="meta-field">
+        <label>Pass-längd (minuter)</label>
+        <input class="meta-input" type="number" id="coachLengthMin" value="20" min="1" max="180" step="1">
+      </div>
+      <div class="meta-field">
+        <label>+ ANTAL VARV (+2V)</label>
+        <input class="meta-input" type="number" id="coachExtraLaps" value="2" min="0" max="10" step="1">
+      </div>
+    </div>
+
+    <div class="meta-card" style="background:#111;border-color:#2a2a2a">
+      <div class="meta-field">
+        <label>Sessionsnamn</label>
+        <input class="meta-input" type="text" id="coachSessionName" placeholder="Träning kväll" maxlength="40">
+      </div>
+      <div class="meta-field">
+        <label>Bana</label>
+        <input class="meta-input" type="text" id="coachTrackName" placeholder="Huskvarna MX" maxlength="40">
+      </div>
+    </div>
+
+    <div class="line-status" style="background:#111;border-color:#2a2a2a;color:#fff">
+      <div class="line-dot unset" id="coachLineDot"></div>
+      <div class="line-text" id="coachLineText" style="color:#fff">Använder samma startlinje som Karta-fliken</div>
+    </div>
+
+    <details class="settings-section" style="margin-bottom:0;background:#111;border-color:#2a2a2a;color:#fff">
+      <summary style="cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;color:#fff">🎧 Röstcoach (per förare)<span style="font-size:11px;color:#9ca3af;font-weight:400">justera ▾</span></summary>
+      <div style="margin-top:10px">
+        <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="cv-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="cv-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
+        <div class="field-label">Jämför varv mot</div>
+        <select class="field-input" id="cv-comparisonMode"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option><option value="fixed">Fast måltid (per förare)</option></select>
+        <div class="field-label">Standard-måltid (används om föraren saknar egen)</div>
+        <input class="field-input" type="text" id="cv-targetLap" value="" placeholder="t.ex. 1:23.4">
+        <div class="field-label">Jämför mellantider mot</div>
+        <select class="field-input" id="cv-splitCmp"><option value="previous">Föregående varvs samma mellantid</option><option value="best">Snabbaste mellantid</option></select>
+        <div class="field-label">Säg total körtid efter minuter</div>
+        <input class="field-input" type="text" id="cv-totalCallout" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
+      </div>
+    </details>
+  </div>
+
+  <div class="timer-card" style="text-align:center">
+    <div class="timer-label" id="coachClockLabel">PASS-KLOCKA</div>
+    <div class="timer" id="coachClock" style="font-size:64px">--:--</div>
+    <div id="coachClockSub" style="font-size:13px;color:var(--text-2);margin-top:4px">Startar när första föraren passerar</div>
+  </div>
+
+  <div class="session-controls">
+    <button class="btn btn-start" id="coachMainBtn" onclick="toggleCoachSession()">Starta tränarsession</button>
+    <button class="btn btn-secondary" onclick="openRiderForm()">+ Lägg till förare</button>
+  </div>
+
+  <div class="lap-section-title" style="display:flex;justify-content:space-between;align-items:center">
+    <span>Förare</span>
+    <span style="font-size:12px;color:var(--text-2);font-weight:400" id="coachRiderCount">0 / 10</span>
+  </div>
+  <div id="coachRidersList"><div class="empty-state">Inga förare tillagda – tryck "Lägg till förare"</div></div>
+
+  <!-- LIVE COACH: connect riders' phones -->
+  <div id="liveCoachCard" style="margin-top:18px;background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:14px;color:#fff">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px">🌐 LIVE PASS – ANSLUT FÖRARES TELEFONER</div>
+      <span id="liveStatusPill" style="font-size:10px;padding:3px 8px;border-radius:999px;background:#333;color:#bbb;letter-spacing:0.5px">EJ STARTAT</span>
+    </div>
+    <div id="liveBeforeStart" style="font-size:13px;color:#bbb;line-height:1.45;margin-bottom:10px">
+      Skapa ett live-pass och låt förarna ansluta sig med koden eller QR. Varje förare använder sin egen telefon med AirPods, och ser sina egna tider. Du ser allas live här.
+    </div>
+    <button id="liveCreateBtn" onclick="liveCoachStart()" style="width:100%;padding:14px;border:none;border-radius:12px;background:#dc2626;color:#fff;font-weight:700;font-size:15px;letter-spacing:1px;cursor:pointer">🚀 Skapa live-pass</button>
+
+    <div id="liveSessionInfo" style="display:none;margin-top:10px">
+      <div style="display:flex;gap:12px;align-items:flex-start;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:14px">
+        <div style="flex:1">
+          <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:4px">SESSIONSKOD</div>
+          <div id="liveCodeDisplay" style="font-family:var(--mono);font-size:42px;font-weight:800;letter-spacing:6px;color:#fff;line-height:1">––––</div>
+          <div style="font-size:11px;color:#9ca3af;margin-top:8px;line-height:1.4">Säg koden eller låt föraren scanna →</div>
+          <div id="liveJoinUrl" style="font-size:10px;color:#dc2626;margin-top:6px;font-family:var(--mono);word-break:break-all"></div>
+        </div>
+        <div id="liveQrBox" style="width:140px;height:140px;background:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:6px"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button onclick="liveCoachShare()" style="flex:1;padding:10px;border:1px solid #2a2a2a;border-radius:10px;background:#111;color:#fff;font-weight:600;font-size:12px;cursor:pointer">📤 Dela länk</button>
+        <button onclick="liveCoachCopyCode()" style="flex:1;padding:10px;border:1px solid #2a2a2a;border-radius:10px;background:#111;color:#fff;font-weight:600;font-size:12px;cursor:pointer">📋 Kopiera kod</button>
+        <button onclick="liveCoachStop()" style="padding:10px 14px;border:1px solid rgba(220,38,38,0.5);border-radius:10px;background:transparent;color:#dc2626;font-weight:700;font-size:12px;cursor:pointer">Avsluta</button>
+      </div>
+
+      <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center">
+        <div style="font-size:11px;letter-spacing:1.5px;font-weight:700;color:#fff">ANSLUTNA FÖRARE</div>
+        <span id="liveRiderCount" style="font-size:11px;color:#9ca3af">0 anslutna</span>
+      </div>
+      <div id="liveRidersList" style="margin-top:8px;display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- SETTINGS VIEW -->
+<div class="view" id="view-settings">
+  <div class="settings-section">
+    <div class="settings-title">Profil</div>
+    <div class="field-label">Namn</div>
+    <input class="field-input" type="text" id="profileNameInput" placeholder="Ditt namn">
+    <div class="field-label">Nummer på crossen</div>
+    <input class="field-input" type="text" id="profileNumberInput" placeholder="Ex: 42" maxlength="4">
+  </div>
+  <div class="settings-section">
+    <div class="settings-title">Motorcyklar</div>
+    <div id="bikesList" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;"></div>
+    <button class="btn btn-secondary" style="width:100%" onclick="addBikePrompt()">+ Lägg till motorcykel</button>
+  </div>
+  <div class="settings-section">
+    <div class="settings-title">Skärmlås</div>
+    <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer">
+      <input type="checkbox" id="lockEnabledToggle" onchange="setLockEnabled(this.checked)">
+      <span>Lås skärmen automatiskt när session startas</span>
+    </label>
+    <div style="font-size:12px;color:var(--text-2);margin-top:6px;line-height:1.4">När den är aktiv kan du fortfarande skrolla för att se tider, men knappar är blockerade. Svep låsikonen åt vänster för att låsa upp.</div>
+  </div>
+  <div class="settings-section">
+    <div class="settings-title">Språk</div>
+    <div class="theme-picker" style="grid-template-columns:1fr 1fr">
+      <button class="theme-opt" data-lang-opt="sv" onclick="setLanguage('sv')" data-no-i18n>
+        <div class="theme-swatch" style="overflow:hidden;border:1px solid var(--border);padding:0">
+          <svg viewBox="0 0 16 10" preserveAspectRatio="none" style="width:100%;height:100%;display:block">
+            <rect width="16" height="10" fill="#006aa7"/>
+            <rect x="5" y="0" width="2" height="10" fill="#fecc00"/>
+            <rect x="0" y="4" width="16" height="2" fill="#fecc00"/>
+          </svg>
+        </div>
+        <div class="theme-name">Svenska</div>
+      </button>
+      <button class="theme-opt" data-lang-opt="en" onclick="setLanguage('en')" data-no-i18n>
+        <div class="theme-swatch" style="overflow:hidden;border:1px solid var(--border);padding:0">
+          <svg viewBox="0 0 60 30" preserveAspectRatio="none" style="width:100%;height:100%;display:block">
+            <rect width="60" height="30" fill="#012169"/>
+            <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/>
+            <path d="M0,0 L60,30" stroke="#C8102E" stroke-width="4"/>
+            <path d="M60,0 L0,30" stroke="#C8102E" stroke-width="4"/>
+            <path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/>
+            <path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/>
+          </svg>
+        </div>
+        <div class="theme-name">English</div>
+      </button>
+    </div>
+  </div>
+  <div class="settings-section">
+    <div class="settings-title">Tema</div>
+    <div class="theme-picker" style="grid-template-columns:1fr 1fr">
+      <button class="theme-opt" data-theme-opt="light" onclick="setTheme('light')">
+        <div class="theme-swatch" style="background:linear-gradient(135deg,#ffffff 50%,#dc2626 50%);border:1px solid #e5e5e7"></div>
+        <div class="theme-name">Ljus</div>
+      </button>
+      <button class="theme-opt" data-theme-opt="dark" onclick="setTheme('dark')">
+        <div class="theme-swatch" style="background:linear-gradient(135deg,#16161a 50%,#ef4444 50%)"></div>
+        <div class="theme-name">Mörk</div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="crossingFlash"></div>
+
+<!-- RIDER JOIN OVERLAY (förare ansluter till tränare) -->
+<div id="riderJoinOverlay" style="display:none;position:fixed;inset:0;z-index:99990;background:#000;color:#fff;padding:24px;overflow:auto">
+  <div style="max-width:420px;margin:24px auto 0">
+    <div style="text-align:center;margin-bottom:24px">
+      <div style="font-size:11px;letter-spacing:3px;color:#9ca3af;font-weight:700">MOTOCOACH</div>
+      <div style="font-size:22px;font-weight:800;margin-top:4px">Anslut till tränare</div>
+    </div>
+    <div style="background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:16px;margin-bottom:14px">
+      <div style="font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px">SESSIONSKOD</div>
+      <input id="riderJoinCode" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="– – – –" style="width:100%;padding:14px;border:1px solid #2a2a2a;border-radius:10px;background:#000;color:#fff;font-family:var(--mono);font-size:32px;font-weight:800;text-align:center;letter-spacing:8px">
+      <div style="font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:1.5px;margin:14px 0 6px">DITT NAMN</div>
+      <input id="riderJoinName" placeholder="Förnamn eller smeknamn" maxlength="30" style="width:100%;padding:12px;border:1px solid #2a2a2a;border-radius:10px;background:#000;color:#fff;font-size:15px">
+    </div>
+    <button onclick="riderJoinSubmit()" id="riderJoinBtn" style="width:100%;padding:16px;border:none;border-radius:12px;background:#dc2626;color:#fff;font-weight:700;font-size:16px;letter-spacing:1.5px;cursor:pointer">ANSLUT →</button>
+    <button onclick="riderJoinCancel()" style="width:100%;margin-top:10px;padding:12px;border:1px solid #2a2a2a;border-radius:12px;background:transparent;color:#9ca3af;font-weight:600;font-size:13px;cursor:pointer">Avbryt</button>
+    <div id="riderJoinError" style="margin-top:12px;color:#dc2626;font-size:13px;text-align:center;display:none"></div>
+  </div>
+</div>
+
+<!-- RIDER LIVE VIEW (Förarvy – egen tid + röst) -->
+<div id="riderLiveView" style="display:none;position:fixed;inset:0;z-index:99985;background:#000;color:#fff;overflow:auto">
+  <div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1a1a1a">
+    <div>
+      <div id="riderLiveName" style="font-size:18px;font-weight:800;line-height:1.1">–</div>
+      <div id="riderLiveTrack" style="font-size:12px;color:#9ca3af;margin-top:2px">–</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span id="riderLiveStatus" style="font-size:10px;padding:4px 10px;border-radius:999px;background:#16a34a;color:#fff;font-weight:700;letter-spacing:0.5px">ANSLUTEN</span>
+      <button onclick="riderLeave()" title="Lämna" style="padding:6px 10px;border:1px solid #2a2a2a;border-radius:8px;background:transparent;color:#9ca3af;font-size:12px;cursor:pointer">Lämna</button>
+    </div>
+  </div>
+
+  <div style="padding:18px 16px">
+    <div style="background:#0c0c0c;border:1px solid #1a1a1a;border-radius:18px;padding:24px 16px;text-align:center">
+      <div style="font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px">AKTUELLT VARV</div>
+      <div id="riderBigTime" style="font-family:var(--mono);font-size:64px;font-weight:800;line-height:1;letter-spacing:-2px">00:00.0</div>
+      <div id="riderDelta" style="margin-top:10px;font-family:var(--mono);font-size:18px;color:#9ca3af">– vs bästa</div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px">
+      <div style="background:#111;border:1px solid #1a1a1a;border-radius:12px;padding:12px;text-align:center">
+        <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:1px">VARV</div>
+        <div id="riderLapCount" style="font-family:var(--mono);font-size:24px;font-weight:800;color:#dc2626;margin-top:4px">0</div>
+      </div>
+      <div style="background:#111;border:1px solid #1a1a1a;border-radius:12px;padding:12px;text-align:center">
+        <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:1px">BÄSTA</div>
+        <div id="riderBest" style="font-family:var(--mono);font-size:18px;font-weight:800;color:#16a34a;margin-top:4px">—</div>
+      </div>
+      <div style="background:#111;border:1px solid #1a1a1a;border-radius:12px;padding:12px;text-align:center">
+        <div style="font-size:10px;color:#9ca3af;text-transform:uppercase;letter-spacing:1px">SENASTE</div>
+        <div id="riderLast" style="font-family:var(--mono);font-size:18px;font-weight:800;margin-top:4px">—</div>
+      </div>
+    </div>
+
+    <div id="riderSplitsRow" style="display:none;margin-top:10px;padding:10px;background:#111;border:1px solid #1a1a1a;border-radius:12px;font-size:12px;color:#9ca3af">
+      <div style="font-size:10px;letter-spacing:1.5px;margin-bottom:6px;color:#fff;font-weight:700">MELLANTIDER PÅ DETTA VARV</div>
+      <div id="riderSplitsList" style="display:flex;gap:10px;flex-wrap:wrap;font-family:var(--mono);color:#fff"></div>
+    </div>
+
+    <div style="margin-top:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:11px;letter-spacing:1.5px;font-weight:700">DINA SENASTE VARV</span>
+        <span id="riderGpsStatus" style="font-size:10px;color:#9ca3af">📡 –</span>
+      </div>
+      <div id="riderLapList" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+
+    <div style="margin-top:18px;padding:12px;background:#111;border:1px solid #1a1a1a;border-radius:12px;font-size:12px;color:#9ca3af;line-height:1.5">
+      Telefonen håller sig ansluten till tränaren. Röstcoachen pratar i dina AirPods. Lämna sessionen när passet är slut.
+    </div>
+  </div>
+</div>
+
+<!-- LOCK PILL (visas när skärmen är låst) -->
+<div id="lockPill" style="display:none;position:fixed;right:14px;bottom:18px;z-index:99999;user-select:none;-webkit-user-select:none;touch-action:none">
+  <div id="lockPillTrail" style="position:fixed;right:30px;bottom:18px;width:4px;height:0;border-radius:3px;background:linear-gradient(to top, rgba(220,38,38,0.85), rgba(220,38,38,0.15));pointer-events:none;transition:height 0.18s;z-index:99998"></div>
+  <div id="lockPillHint" style="position:fixed;right:80px;bottom:32px;color:#bbb;font-size:11px;font-weight:600;letter-spacing:0.6px;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,0.7);background:rgba(0,0,0,0.55);padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);transition:opacity 0.18s">▲ DRA UPP FÖR ATT LÅSA UPP</div>
+  <div id="lockPillKnob" style="position:relative;width:54px;height:54px;border-radius:50%;background:#dc2626;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;box-shadow:0 4px 14px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.12) inset;transition:transform 0.18s, box-shadow 0.18s">🔒</div>
+</div>
+
+<!-- RE-LOCK KNAPP (visas under aktiv session när skärmen är upplåst) -->
+<button id="relockBtn" onclick="lockScreen()" style="display:none;position:fixed;right:14px;bottom:18px;z-index:99998;width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,0.78);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:22px;box-shadow:0 6px 18px rgba(0,0,0,0.45);cursor:pointer" title="Lås skärmen igen">🔓</button>
+
+<!-- RIDER FORM MODAL -->
+<div id="riderFormBackdrop" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center;padding:20px">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;max-width:420px;width:100%;max-height:90vh;overflow:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <div style="font-weight:700;font-size:18px" id="riderFormTitle">Lägg till förare</div>
+      <button class="text-btn-danger" style="padding:4px 10px;font-size:18px" onclick="closeRiderForm()">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div>
+        <label style="font-size:12px;color:var(--text-2);font-weight:600;text-transform:uppercase;display:block;margin-bottom:4px">Förarens namn</label>
+        <input id="rfName" type="text" placeholder="Ex: Jett L" maxlength="40" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font-size:15px">
+      </div>
+      <div>
+        <label style="font-size:12px;color:var(--text-2);font-weight:600;text-transform:uppercase;display:block;margin-bottom:4px">Hörsnäckans ID</label>
+        <div style="display:flex;gap:6px">
+          <input id="rfEarpiece" type="text" placeholder="Ex: M10-7" maxlength="40" style="flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font-size:15px;font-family:var(--mono)">
+          <button class="btn btn-secondary" style="padding:10px 12px;white-space:nowrap" onclick="startQrScan()">📷 Skanna QR</button>
+        </div>
+      </div>
+      <div id="qrScannerWrap" style="display:none;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#000">
+        <div id="qrScanner" style="width:100%;min-height:260px"></div>
+        <button class="btn btn-secondary" style="width:100%;border-radius:0" onclick="stopQrScan()">Stäng kamera</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn btn-secondary" style="flex:1" onclick="closeRiderForm()">Avbryt</button>
+        <button class="btn btn-start" style="flex:1" onclick="saveRiderForm()">Spara</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────── MOTOCOACH LOGIC (oförändrat från originalet) ───────────────
+const sectorColors=['#0ea5e9','#15803d','#f59e0b'];
+const state = {
+  session:false, waitingForFirstCrossing:false, lapTimes:[], bestLap:null, lapStart:null, sessionStart:null,
+  timerInterval:null, trackName:'', comparisonMode:'previous',
+  totalCalloutMinutes:[10,15,20,25], nextTotalCalloutIndex:0,
+  recordedPath:[], sessionRunStart:null, selectedBikeId:null,
+  profile:{name:'',number:'',bikes:[]},
+  lastPos:null, gpsWatcher:null, gpsStarted:false, gpsSampleCount:0, lastGPSTime:null, wakeLock:null,
+  gpsCalibrated:false, gpsCalibPrecision:null,
+  startLine:{points:[], active:false, lastSide:null, lastCrossTime:0},
+  splitLines:[], currentSplitPoints:[], currentLapSplits:[], previousLapSplits:[], lapSplits:[],
+  drawMode:null, crossCooldown:15000, splitCrossCooldown:8000,
+  calibrating:false, calibSamples:[],
+  selectedLine:null
+};
+
+function msToDisplay(ms) {
+  const m=Math.floor(ms/60000), s=Math.floor((ms%60000)/1000), t=Math.floor((ms%1000)/100);
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${t}`;
+}
+function msToTotalDisplay(ms) {
+  const h=Math.floor(ms/3600000), m=Math.floor((ms%3600000)/60000), s=Math.floor((ms%60000)/1000);
+  if(h>0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+function msToSpeechParts(ms) {
+  const totalSec=Math.round(ms/1000);
+  return { m:Math.floor(totalSec/60), s:totalSec%60 };
+}
+function msToSignedSeconds(ms) {
+  const sign=ms>=0?'+':'';
+  return `${sign}${(Math.trunc(ms/100)/10).toFixed(1)}`;
+}
+function parseTotalCalloutMinutes(str) {
+  const v=str.split(/[,\s]+/).map(x=>parseInt(x,10)).filter(x=>Number.isFinite(x)&&x>0).sort((a,b)=>a-b);
+  return [...new Set(v)].length?[...new Set(v)]:[10,15,20,25];
+}
+
+let preferredVoice=null;
+function choosePreferredVoice() {
+  if(!window.speechSynthesis) return null;
+  const voices=window.speechSynthesis.getVoices(); if(!voices.length) return null;
+  const sv=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('sv'));
+  const pool=sv.length?sv:voices;
+  const names=['alva','klara','google svenska','siri','premium','enhanced'];
+  return pool.map(v=>{
+    const n=(v.name||'').toLowerCase(); let s=0;
+    if((v.lang||'').toLowerCase()==='sv-se') s+=20;
+    if(v.localService) s+=8;
+    names.forEach((p,i)=>{ if(n.includes(p)) s+=12-i; });
+    if(n.includes('compact')) s-=10;
+    if(n.includes('novelty')) s-=20;
+    return {voice:v,score:s};
+  }).sort((a,b)=>b.score-a.score)[0].voice;
+}
+function getPreferredVoice() { preferredVoice=preferredVoice||choosePreferredVoice(); return preferredVoice; }
+if(window.speechSynthesis) window.speechSynthesis.onvoiceschanged=()=>{ preferredVoice=choosePreferredVoice(); };
+function createUtterance(text) {
+  const u=new SpeechSynthesisUtterance(text);
+  const v=getPreferredVoice(); if(v) u.voice=v;
+  u.lang=v?.lang||'sv-SE'; u.rate=0.88; u.pitch=0.9; u.volume=0.92;
+  return u;
+}
+function speak(text) {
+  if(!window.speechSynthesis) return;
+  const u=createUtterance(text);
+  window.speechSynthesis.cancel();
+  setTimeout(()=>window.speechSynthesis.speak(u),120);
+}
+function speakSequence(parts, pauseMs=700) {
+  if(!window.speechSynthesis) return;
+  const clean=parts.map(p=>p.trim()).filter(Boolean); if(!clean.length) return;
+  const us=clean.map(createUtterance);
+  us.forEach((u,i)=>{ if(i<us.length-1) u.onend=()=>setTimeout(()=>window.speechSynthesis.speak(us[i+1]),pauseMs); });
+  window.speechSynthesis.cancel();
+  setTimeout(()=>window.speechSynthesis.speak(us[0]),120);
+}
+function diffSpeech(ms) {
+  const v=Math.round(Math.abs(ms)/1000);
+  if(v===0) return 'Plus minus noll';
+  return ms<0?`Minus ${v}`:`Plus ${v}`;
+}
+function speakLap(lapMs, lapNum, prevLap, prevBest, opts) {
+  opts=opts||{};
+  const {m,s}=msToSpeechParts(lapMs);
+  const lapPart = m>0?`${m} ${s}.`:`${s}.`;
+  let deltaPart=null;
+  if(document.getElementById('v-delta').checked) {
+    const tgt=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
+    if(state.comparisonMode==='fixed' && tgt!==null) deltaPart=diffSpeech(lapMs-tgt);
+    else if(state.comparisonMode==='best' && prevBest!==null) deltaPart=diffSpeech(lapMs-prevBest);
+    else if(lapNum>1 && prevLap!==null) deltaPart=diffSpeech(lapMs-prevLap);
+  }
+  const parts=[];
+  if(opts.isFinishLap) {
+    // Målgång: MÅLGÅNG → varvtid → +/− → total körtid
+    parts.push('MÅLGÅNG!');
+    if(document.getElementById('v-laptime').checked) parts.push(lapPart);
+    if(deltaPart) parts.push(deltaPart);
+    if(state.sessionStart) {
+      const totalSec=Math.round((Date.now()-state.sessionStart)/1000);
+      const tm=Math.floor(totalSec/60), ts=totalSec%60;
+      parts.push(`Total körtid ${tm>0?(ts>0?`${tm} minuter ${ts} sekunder`:`${tm} minuter`):`${ts} sekunder`}.`);
+    }
+  } else {
+    if(document.getElementById('v-laptime').checked) parts.push(lapPart);
+    if(deltaPart) parts.push(deltaPart);
+    if(opts.roundMsg) parts.push(opts.roundMsg);
+    else {
+      const totalPhrase=getTotalCalloutPhrase(Date.now());
+      if(totalPhrase) parts.push(totalPhrase);
+    }
+  }
+  speakSequence(parts,700);
+}
+function getTotalCalloutPhrase(now) {
+  if(!state.sessionStart||!state.totalCalloutMinutes.length) return null;
+  const elapsedMin=(now-state.sessionStart)/60000;
+  let advanced=false;
+  while(state.nextTotalCalloutIndex<state.totalCalloutMinutes.length
+        && elapsedMin>=state.totalCalloutMinutes[state.nextTotalCalloutIndex]) {
+    state.nextTotalCalloutIndex++;
+    advanced=true;
+  }
+  if(!advanced) return null;
+  return `Totaltid ${Math.round(elapsedMin)} minuter.`;
+}
+function showToast(msg,duration=2500) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),duration);
+}
+function flashScreen() {
+  const f=document.getElementById('crossingFlash');
+  f.classList.add('active'); setTimeout(()=>f.classList.remove('active'),300);
+}
+
+let mapInitialized=false;
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['session','map','coach','history','settings'][i]===tab));
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+tab).classList.add('active');
+  if(tab==='map'&&!mapInitialized) initMap();
+  if(tab==='map'&&map) setTimeout(()=>map.invalidateSize(),100);
+  if(tab==='history') { try { renderUnifiedHistory(); } catch(e){} }
+  if(tab==='coach') { try { updateCoachClock(); renderCoachView(); } catch(e){} }
+}
+
+let _historyMode='session';
+function setHistoryMode(m) {
+  _historyMode=m;
+  const a=document.getElementById('histModeSession'), b=document.getElementById('histModeCoach');
+  if(a&&b){
+    const on='background:var(--red);color:#fff', off='background:transparent;color:var(--text-2)';
+    a.style.cssText='flex:1;padding:10px;border:none;border-radius:10px;font-weight:700;font-size:13px;letter-spacing:1px;cursor:pointer;'+(m==='session'?on:off);
+    b.style.cssText='flex:1;padding:10px;border:none;border-radius:10px;font-weight:700;font-size:13px;letter-spacing:1px;cursor:pointer;'+(m==='coach'?on:off);
+  }
+  renderUnifiedHistory();
+}
+function renderUnifiedHistory() {
+  renderHistoryInto('unifiedHistoryList', s => _historyMode==='coach' ? !!s.coachMode : !s.coachMode);
+}
+function clearHistoryByMode() { clearHistoryFiltered(_historyMode==='coach'); }
+
+function requestGPS() { setGPSStatus('weak','Söker…'); initGPS(); }
+function initGPS() {
+  if(state.gpsStarted) return;
+  if(!navigator.geolocation) { setGPSStatus('bad','GPS stöds ej'); return; }
+  state.gpsStarted=true; setGPSStatus('weak','Söker…');
+  navigator.geolocation.getCurrentPosition(
+    pos => { onGPSUpdate(pos); state.gpsWatcher=navigator.geolocation.watchPosition(onGPSUpdate,onGPSError,{enableHighAccuracy:true,maximumAge:500,timeout:15000}); },
+    err => { state.gpsStarted=false; setGPSStatus('bad', err.code===1?'Tillåt GPS ↑':'Tryck igen'); },
+    {enableHighAccuracy:true,timeout:15000}
+  );
+}
+function onGPSUpdate(pos) {
+  state.lastPos=pos;
+  state.lastGPSTime=Date.now();
+  state.gpsSampleCount++;
+  const acc=Math.round(pos.coords.accuracy);
+  if(acc<=5) setGPSStatus('ok',`GPS ±${acc}m`);
+  else if(acc<=15) setGPSStatus('weak',`GPS ±${acc}m`);
+  else setGPSStatus('bad',`GPS ±${acc}m – vänta`);
+  if(window._myMarker) window._myMarker.setLatLng([pos.coords.latitude,pos.coords.longitude]);
+  if(state.calibrating) {
+    state.calibSamples.push({lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy});
+    updateCalibProgress();
+    if(state.calibSamples.length>=10) finishCalibration();
+    return;
+  }
+  console.log('[GPS]', pos.coords.latitude.toFixed(6), pos.coords.longitude.toFixed(6), '±'+acc+'m', 'session='+state.session, 'startActive='+state.startLine.active);
+  if(state.session&&state.startLine.active) checkStartLineCrossing(pos.coords.latitude,pos.coords.longitude);
+  if(state.session&&state.lapStart&&state.splitLines.length) checkSplitCrossings(pos.coords.latitude,pos.coords.longitude);
+  if(state.session) recordPathPoint(pos);
+  if(state.session) renderDebugPanel();
+}
+function onGPSError(err) { state.gpsStarted=false; setGPSStatus('bad', err.code===1?'Tillåt GPS ↑':'Tryck igen'); }
+function setGPSStatus(s,text) {
+  document.getElementById('gpsDot').className='gps-dot '+s;
+  document.getElementById('gpsLabel').textContent=text;
+}
+
+function adaptiveCorridor(baseM) {
+  const acc=state.lastPos?state.lastPos.coords.accuracy:0;
+  return Math.max(baseM, Math.min(25, acc + 3));
+}
+function distToInfiniteLine(lat,lng,p1,p2) {
+  // Perpendicular distance to infinite line through p1-p2 (extends past endpoints)
+  const lat0=(p1.lat+p2.lat)/2;
+  const mLat=111320, mLng=111320*Math.cos(lat0*Math.PI/180);
+  const x=(lng-p1.lng)*mLng, y=(lat-p1.lat)*mLat;
+  const dx=(p2.lng-p1.lng)*mLng, dy=(p2.lat-p1.lat)*mLat;
+  const len=Math.sqrt(dx*dx+dy*dy);
+  if(len<1e-6) return Math.sqrt(x*x+y*y);
+  return Math.abs(x*dy - y*dx) / len;
+}
+function distToSegment(lat,lng,p1,p2) {
+  const A=lat-p1.lat, B=lng-p1.lng, C=p2.lat-p1.lat, D=p2.lng-p1.lng;
+  const dot=A*C+B*D, lenSq=C*C+D*D;
+  let t=lenSq!==0?dot/lenSq:-1; t=Math.max(0,Math.min(1,t));
+  const nL=p1.lat+t*C, nLn=p1.lng+t*D;
+  return getDistanceMeters(lat,lng,nL,nLn);
+}
+function renderDebugPanel() {
+  const box=document.getElementById('crossDebug'), txt=document.getElementById('crossDebugText');
+  if(!box||!txt) return;
+  if(!state.session) { box.style.display='none'; return; }
+  box.style.display='block';
+  const lines=[];
+  const gpsAge=state.lastGPSTime?((Date.now()-state.lastGPSTime)/1000).toFixed(1)+'s':'–';
+  const acc=state.lastPos?Math.round(state.lastPos.coords.accuracy):'–';
+  lines.push(`GPS: ${state.gpsStarted?'JA':'NEJ'}  ±${acc}m  uppdat: ${gpsAge}  #${state.gpsSampleCount}`);
+  lines.push(`Session: ${state.session?'JA':'NEJ'}  Startlinje: ${state.startLine.active?'JA':'NEJ'}  Wake: ${state.wakeLock?'JA':'NEJ'}`);
+  if(state.startLine.active && state.startLine.points.length===2 && state.lastPos) {
+    const p1=state.startLine.points[0], p2=state.startLine.points[1];
+    const lat=state.lastPos.coords.latitude, lng=state.lastPos.coords.longitude;
+    const dInf=distToInfiniteLine(lat,lng,p1,p2);
+    const dSeg=distToSegment(lat,lng,p1,p2);
+    const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
+    const corr=adaptiveCorridor(8);
+    const lastSide=state.startLine.lastSide;
+    const cdLeft=Math.max(0, state.crossCooldown - (Date.now() - state.startLine.lastCrossTime));
+    lines.push(`Avstånd linje: ${dInf.toFixed(1)}m (segment ${dSeg.toFixed(1)}m)`);
+    lines.push(`Korridor: ${corr.toFixed(0)}m  Sida: ${side>0?'+':side<0?'-':'0'}  Förra: ${lastSide==null?'–':lastSide>0?'+':'-'}`);
+    if(cdLeft>0) lines.push(`Cooldown: ${(cdLeft/1000).toFixed(1)}s`);
+  }
+  txt.textContent=lines.join('\n');
+}
+function checkStartLineCrossing(lat,lng) {
+  if(state.startLine.points.length<2) return;
+  const now=Date.now();
+  const p1=state.startLine.points[0], p2=state.startLine.points[1];
+  const distSeg=distToSegment(lat,lng,p1,p2);
+  const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
+  const corridor=adaptiveCorridor(8);
+  const cooldownLeft=Math.max(0, state.crossCooldown - (now - state.startLine.lastCrossTime));
+  if(cooldownLeft>0) { if(side!==0) { state.startLine.lastSide=side; state.startLine.lastDist=distSeg; } return; }
+  if(distSeg>100) { state.startLine.lastSide=null; state.startLine.lastDist=null; return; }
+  if(state.startLine.lastSide!==null && side!==0 && side!==state.startLine.lastSide) {
+    const minDist=Math.min(distSeg, state.startLine.lastDist!=null?state.startLine.lastDist:Infinity);
+    if(minDist<=corridor) {
+      state.startLine.lastCrossTime=now;
+      triggerLapCrossing();
+    }
+  }
+  if(side!==0) { state.startLine.lastSide=side; state.startLine.lastDist=distSeg; }
+}
+function checkSplitCrossings(lat,lng) {
+  const now=Date.now();
+  state.splitLines.forEach((line,index)=>{
+    if(now-line.lastCrossTime<state.splitCrossCooldown) return;
+    if(state.currentLapSplits[index]!==undefined) return;
+    const p1=line.points[0], p2=line.points[1];
+    const distSeg=distToSegment(lat,lng,p1,p2);
+    const side=sideOfLine(p1.lat,p1.lng,p2.lat,p2.lng,lat,lng);
+    const corridor=adaptiveCorridor(8);
+    if(distSeg>100) { line.lastSide=null; line.lastDist=null; return; }
+    if(line.lastSide!==null && side!==0 && side!==line.lastSide) {
+      const minDist=Math.min(distSeg, line.lastDist!=null?line.lastDist:Infinity);
+      if(minDist<=corridor) {
+        line.lastCrossTime=now;
+        const splitMs=now-state.lapStart;
+        state.currentLapSplits[index]=splitMs;
+        const prev=state.previousLapSplits[index];
+        if(prev!==undefined) speak(`Mellantid ${index+1}. ${diffSpeech(splitMs-prev)}`);
+        else speak(`Mellantid ${index+1}.`);
+        showToast(`M${index+1}: ${msToDisplay(splitMs)}`);
+      }
+    }
+    if(side!==0) { line.lastSide=side; line.lastDist=distSeg; }
+  });
+}
+function recordPathPoint(pos) {
+  const lat=pos.coords.latitude, lng=pos.coords.longitude;
+  const last=state.recordedPath[state.recordedPath.length-1];
+  if(last) {
+    const d=getDistanceMeters(last.lat,last.lng,lat,lng);
+    if(d<2) return;
+  }
+  state.recordedPath.push({lat,lng,t:Date.now()});
+}
+function renderTrackSnapshot(path, startLine, splitLines) {
+  const linePts=[];
+  if(startLine&&startLine.points) startLine.points.forEach(p=>linePts.push(p));
+  splitLines.forEach(l=>l.points.forEach(p=>linePts.push(p)));
+  const all=[...path, ...linePts];
+  if(all.length<2) return null;
+  const W=480, H=320, PAD=14;
+  let minLat=Infinity,maxLat=-Infinity,minLng=Infinity,maxLng=-Infinity;
+  all.forEach(p=>{ if(p&&p.lat!=null){ minLat=Math.min(minLat,p.lat); maxLat=Math.max(maxLat,p.lat); minLng=Math.min(minLng,p.lng); maxLng=Math.max(maxLng,p.lng); }});
+  const lat0=(minLat+maxLat)/2;
+  const mLat=111320, mLng=111320*Math.cos(lat0*Math.PI/180);
+  const projW=Math.max((maxLng-minLng)*mLng,1), projH=Math.max((maxLat-minLat)*mLat,1);
+  const scale=Math.min((W-2*PAD)/projW,(H-2*PAD)/projH);
+  const offX=(W - projW*scale)/2, offY=(H - projH*scale)/2;
+  const proj=p=>({x:offX+(p.lng-minLng)*mLng*scale, y:H-offY-(p.lat-minLat)*mLat*scale});
+  const c=document.createElement('canvas'); c.width=W; c.height=H;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#fafafa'; ctx.fillRect(0,0,W,H);
+  if(path.length>1) {
+    ctx.strokeStyle='#111'; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.lineCap='round';
+    ctx.beginPath();
+    path.forEach((p,i)=>{ const q=proj(p); i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y); });
+    ctx.stroke();
+  }
+  if(startLine&&startLine.points&&startLine.points.length===2) {
+    const a=proj(startLine.points[0]), b=proj(startLine.points[1]);
+    ctx.strokeStyle='#dc2626'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    ctx.fillStyle='#dc2626'; [a,b].forEach(p=>{ ctx.beginPath(); ctx.arc(p.x,p.y,4,0,Math.PI*2); ctx.fill(); });
+    ctx.fillStyle='#dc2626'; ctx.font='bold 12px sans-serif'; ctx.fillText('START',a.x+6,a.y-6);
+  }
+  const cols=['#0ea5e9','#15803d','#f59e0b'];
+  splitLines.forEach((l,i)=>{
+    if(!l.points||l.points.length!==2) return;
+    const a=proj(l.points[0]), b=proj(l.points[1]);
+    ctx.strokeStyle=cols[i%3]; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    ctx.fillStyle=cols[i%3]; [a,b].forEach(p=>{ ctx.beginPath(); ctx.arc(p.x,p.y,3,0,Math.PI*2); ctx.fill(); });
+    ctx.fillStyle=cols[i%3]; ctx.font='bold 11px sans-serif'; ctx.fillText('M'+(i+1),a.x+5,a.y-5);
+  });
+  try { return c.toDataURL('image/jpeg',0.7); } catch(e) { return null; }
+}
+function setSessionTrackName(name) {
+  const hidden=document.getElementById('trackNameTop'); if(hidden) hidden.value=name||'';
+  const disp=document.getElementById('trackNameDisplay');
+  if(disp) {
+    if(name) { disp.textContent=name; disp.style.fontStyle='normal'; disp.style.color='var(--text)'; }
+    else { disp.textContent='Ingen bana laddad'; disp.style.fontStyle='italic'; disp.style.color='var(--text-2)'; }
+  }
+}
+function loadTracks() { try { return JSON.parse(localStorage.getItem('mc_tracks')||'[]'); } catch(e){ return []; } }
+function saveTracks(arr) { try { localStorage.setItem('mc_tracks', JSON.stringify(arr)); } catch(e){} }
+function saveCurrentTrackPreset() {
+  if(!state.startLine.points || state.startLine.points.length<2) { showToast('Rita en startlinje först'); return; }
+  const trackVal=(document.getElementById('trackNameTop')?.value||state.trackName||'').trim();
+  const def=trackVal||'Min bana';
+  const name=prompt('Namn på banan att spara:', def);
+  if(!name||!name.trim()) return;
+  const tracks=loadTracks();
+  const ex=tracks.findIndex(t=>t.name.toLowerCase()===name.trim().toLowerCase());
+  const rec={
+    id:'t'+Date.now(), name:name.trim(), discipline:getTrackDiscipline(),
+    startLine:{points:state.startLine.points.map(p=>({lat:p.lat,lng:p.lng}))},
+    splitLines:state.splitLines.map(l=>({points:l.points.map(p=>({lat:p.lat,lng:p.lng}))})),
+    savedAt:Date.now()
+  };
+  if(ex>=0) { if(!confirm('Bana "'+name+'" finns redan. Skriva över?')) return; tracks[ex]=rec; }
+  else tracks.push(rec);
+  saveTracks(tracks);
+  refreshTrackPresetSelect();
+  showToast('✓ Bana sparad: '+name);
+}
+function getTrackDiscipline() { return state.trackDiscipline||'cross'; }
+function setTrackDiscipline(d) {
+  state.trackDiscipline=d;
+  try { localStorage.setItem('mc_track_discipline', d); } catch(e){}
+  const c=document.getElementById('discCross'), e=document.getElementById('discEnduro');
+  if(c&&e) {
+    c.style.background = d==='cross'?'var(--red)':'transparent';
+    c.style.color      = d==='cross'?'#fff':'var(--text-2)';
+    e.style.background = d==='enduro'?'var(--red)':'transparent';
+    e.style.color      = d==='enduro'?'#fff':'var(--text-2)';
+  }
+  refreshTrackPresetSelect();
+}
+function refreshTrackPresetSelect() {
+  const sel=document.getElementById('trackPresetSelect'); if(!sel) return;
+  const disc=getTrackDiscipline();
+  const tracks=loadTracks().filter(t=>(t.discipline||'cross')===disc).sort((a,b)=>a.name.localeCompare(b.name,'sv',{sensitivity:'base'}));
+  const cur=state.trackName||'';
+  const label=disc==='enduro'?'🌲 Välj enduro-bana…':'🏁 Välj cross-bana…';
+  sel.innerHTML=`<option value="">${label}</option>`+tracks.map(t=>`<option value="${t.id}"${t.name===cur?' selected':''}>${t.name}</option>`).join('');
+  if(!tracks.length) sel.innerHTML=`<option value="">📂 Inga sparade ${disc==='enduro'?'enduro':'cross'}-banor</option>`;
+}
+function onTrackPresetSelect(sel) {
+  const id=sel.value; if(!id) return;
+  const tracks=loadTracks();
+  const t=tracks.find(x=>x.id===id);
+  if(t) applyTrackPreset(t);
+  sel.blur();
+}
+function loadTrackPresetPrompt() { refreshTrackPresetSelect(); document.getElementById('trackPresetSelect')?.focus(); }
+function applyTrackPreset(t) {
+  clearAllLines();
+  state.startLine={points:t.startLine.points.map(p=>({lat:p.lat,lng:p.lng})), active:true, lastSide:null, lastCrossTime:0};
+  state.splitLines=(t.splitLines||[]).map(l=>({points:l.points.map(p=>({lat:p.lat,lng:p.lng})), active:true, lastSide:null, lastCrossTime:0, lastDist:null}));
+  state.gpsCalibrated=true;
+  state.trackName=t.name||'';
+  setSessionTrackName(state.trackName);
+  drawStartLineOnMap();
+  state.splitLines.forEach((l,i)=>drawSplitLineOnMap(l,i));
+  if(map && state.startLine.points.length===2) {
+    const p=state.startLine.points[0]; map.setView([p.lat,p.lng],17);
+  }
+  updateLineStatus(); updateCoordList(); updateDrawButtonsEnabled(); updateCalibButton();
+  const trackEl=document.getElementById('trackNameTop'); if(trackEl&&!trackEl.value) trackEl.value=t.name;
+  showToast('✓ Bana laddad: '+t.name);
+}
+function isWithinCorridor(lat,lng,line,maxMeters) {
+  return distToSegment(lat,lng,line[0],line[1])<=maxMeters;
+}
+function getDistanceMeters(lat1,lng1,lat2,lng2) {
+  const R=6371000, dLat=(lat2-lat1)*Math.PI/180, dLng=(lng2-lng1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function sideOfLine(x1,y1,x2,y2,px,py) {
+  const v=(x2-x1)*(py-y1)-(y2-y1)*(px-x1);
+  return v>0?1:v<0?-1:0;
+}
+function triggerLapCrossing() {
+  const now=Date.now();
+  if(!state.lapStart) { startActiveTiming(now); flashScreen(); return; }
+  const lapMs=now-state.lapStart;
+  if(lapMs<5000) return;
+  state.lapStart=now; recordLap(lapMs); flashScreen();
+}
+
+function toggleSession() { state.session?stopSession():startSession(); }
+function startSession() {
+  if(!state.startLine.points||state.startLine.points.length<2) {
+    showToast('Lägg först in en startlinje på kartan');
+    switchTab('map');
+    return;
+  }
+  const trackEl=document.getElementById('trackNameTop');
+  const nameEl=document.getElementById('sessionNameTop');
+  const bikeEl=document.getElementById('bikeSelectTop');
+  const track=(trackEl?.value||'').trim();
+  const sname=(nameEl?.value||'').trim();
+  const bikeId=bikeEl?.value||'';
+  if(!sname) { showToast('Fyll i sessionsnamn först'); nameEl?.focus(); return; }
+  if(!bikeId) {
+    if(!state.profile.bikes.length) { showToast('Lägg till en motorcykel i Inställn. först'); switchTab('settings'); return; }
+    showToast('Välj motorcykel först'); bikeEl?.focus(); return;
+  }
+  snapshotSessionVoice();
+  state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.lapSplits=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
+  const cfg=document.getElementById('sessionConfig'); if(cfg) cfg.style.display='none';
+  const cfgTop=document.getElementById('sessionConfigTop'); if(cfgTop) cfgTop.style.display='none';
+  state.recordedPath=[]; state.sessionRunStart=Date.now();
+  const sel=document.getElementById('bikeSelectTop'); if(sel) state.selectedBikeId=sel.value||state.selectedBikeId||null;
+  state.currentLapSplits=[]; state.previousLapSplits=[];
+  state.startLine.lastSide=null; state.startLine.lastCrossTime=0;
+  state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
+  const btn=document.getElementById('mainBtn');
+  btn.textContent='Avsluta session'; btn.className='btn btn-stop';
+  document.getElementById('manualBtn').disabled=false;
+  state.timerInterval=setInterval(updateTimer,100);
+  document.getElementById('bigTimer').textContent='00:00.0';
+  document.getElementById('bigTimer').className='big-time';
+  showToast('✓ Redo – kör till startlinjen');
+  renderLapList();
+  renderDebugPanel();
+  acquireWakeLock();
+  if(state.lockEnabled) setTimeout(lockScreen, 350);
+  if(typeof updateRelockBtn==='function') updateRelockBtn();
+}
+async function acquireWakeLock() {
+  try {
+    if('wakeLock' in navigator) {
+      state.wakeLock=await navigator.wakeLock.request('screen');
+      state.wakeLock.addEventListener('release',()=>{ state.wakeLock=null; });
+      console.log('[wakeLock] acquired');
+    }
+  } catch(e) { console.log('[wakeLock] failed', e); }
+}
+function releaseWakeLock() {
+  if(state.wakeLock) { state.wakeLock.release().catch(()=>{}); state.wakeLock=null; }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible' && state.session && !state.wakeLock) acquireWakeLock();
+});
+function startActiveTiming(now=Date.now()) {
+  state.waitingForFirstCrossing=false;
+  state.lapStart=now; state.sessionStart=now;
+  speak('START');
+  state.startLine.lastCrossTime=now;
+  state.currentLapSplits=[];
+  state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
+  // Pass-läge: nollställ timeUp-state vid start
+  state.passTimeUp=false; state.passLapsRemaining=null; state.passFinished=false;
+  showToast('✓ Tidtagning startad');
+}
+function isPassMode() { return !!document.getElementById('useStructuredPass')?.checked; }
+function getPassConfig() {
+  return {
+    lengthMin: Math.max(1, parseInt(document.getElementById('sessionLengthMin')?.value)||20),
+    extraLaps: Math.max(0, parseInt(document.getElementById('sessionExtraLaps')?.value)||0)
+  };
+}
+function ensureSessionMeta() {
+  const trackEl=document.getElementById('trackNameTop');
+  const nameEl=document.getElementById('sessionNameTop');
+  let track=(trackEl?.value||'').trim() || state.trackName || '';
+  let sessionName=(nameEl?.value||'').trim();
+  while(!sessionName) {
+    const v=prompt('Namn på sessionen (krävs för att spara sessionen):', '');
+    if(v===null) continue;
+    sessionName=v.trim();
+  }
+  if(nameEl) nameEl.value=sessionName;
+  return { track, sessionName };
+}
+function stopSession() {
+  const meta=ensureSessionMeta();
+  const runMs=state.sessionRunStart?(Date.now()-state.sessionRunStart):0;
+  const bike=state.profile.bikes.find(b=>b.id===state.selectedBikeId);
+  if(bike && runMs>0) {
+    bike.hours=(bike.hours||0)+runMs/3600000;
+    saveProfile(); renderBikesList(); renderBikeSelect();
+  }
+  state.session=false; state.waitingForFirstCrossing=false;
+  state.sessionRunStart=null;
+  const cfg=document.getElementById('sessionConfig'); if(cfg) cfg.style.display='';
+  const cfgTop=document.getElementById('sessionConfigTop'); if(cfgTop) cfgTop.style.display='';
+  releaseWakeLock();
+  if(state.locked) unlockScreen();
+  if(typeof updateRelockBtn==='function') updateRelockBtn();
+  const dbg=document.getElementById('crossDebug'); if(dbg) dbg.style.display='none';
+  clearInterval(state.timerInterval);
+  const btn=document.getElementById('mainBtn');
+  btn.textContent='Starta session'; btn.className='btn btn-start';
+  document.getElementById('manualBtn').disabled=true;
+  document.getElementById('bigTimer').className='big-time';
+  if(state.lapTimes.length>0) {
+    speak(`Session avslutad. ${state.lapTimes.length} varv. Bästa ${msToDisplay(state.bestLap)}`);
+  } else {
+    speak('Session avslutad.');
+  }
+  saveSessionToHistory({...meta, runMs});
+  showToast(`Session sparad – ${state.lapTimes.length} varv`);
+  updateStats();
+  resetSessionView();
+}
+function resetSessionView() {
+  state.lapTimes=[]; state.lapSplits=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null;
+  state.passTimeUp=false; state.passLapsRemaining=null; state.passFinished=false;
+  state.currentLapSplits=[]; state.previousLapSplits=[]; state.recordedPath=[];
+  state.nextTotalCalloutIndex=0;
+  state.startLine.lastSide=null; state.startLine.lastCrossTime=0; state.startLine.lastDist=null;
+  state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; l.lastDist=null; });
+  const t=document.getElementById('bigTimer'); if(t){ t.textContent='00:00.0'; t.className='big-time'; }
+  const d=document.getElementById('deltaVsBest'); if(d) d.textContent='— vs bästa';
+  const l=document.getElementById('sc-laps'); if(l) l.textContent='0';
+  const b=document.getElementById('sc-best'); if(b) b.textContent='—';
+  const tot=document.getElementById('sc-total'); if(tot) tot.textContent='—';
+  const ses=document.getElementById('sessionNameTop'); if(ses) ses.value='';
+  renderLapList();
+}
+
+function saveSessionToHistory(meta) {
+  const now=Date.now(), d=new Date(now), pad=n=>String(n).padStart(2,'0');
+  const dateStr=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const timeStr=`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const track=(meta?.track)||(document.getElementById('trackNameTop')?.value||state.trackName||'Okänd bana').trim()||'Okänd bana';
+  const sessionName=(meta?.sessionName)||(document.getElementById('sessionNameTop')?.value||'').trim();
+  const all=loadHistory();
+  const dayNumber=all.filter(s=>s.dateStr===dateStr).length+1;
+  const laps=state.lapTimes.slice();
+  const lapSplits=state.lapSplits.slice().map(arr=>Array.isArray(arr)?arr.slice():[]);
+  const splitCount=state.splitLines.length;
+  const best=laps.length?Math.min(...laps):null;
+  const avg=laps.length?Math.round(laps.reduce((a,b)=>a+b,0)/laps.length):null;
+  const totalMs=laps.reduce((a,b)=>a+b,0);
+  const snapshot=renderTrackSnapshot(state.recordedPath, state.startLine, state.splitLines);
+  const bike=state.profile.bikes.find(b=>b.id===state.selectedBikeId);
+  const bikeName=bike?bike.name:null;
+  const runMs=meta&&meta.runMs!=null?meta.runMs:null;
+  const target=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
+  const cmp=document.getElementById('comparisonModeInput')?.value||'previous';
+  const splitCmp=document.getElementById('splitCmpInput')?.value||'previous';
+  all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, lapSplits, splitCount, best, avg, totalMs, snapshot, bikeName, runMs, target, cmp, splitCmp });
+  try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
+}
+function loadHistory() { try { return JSON.parse(localStorage.getItem('mc_sessions')||'[]'); } catch(e){ return []; } }
+function renderSessionHistory() { try { renderUnifiedHistory(); } catch(e){} }
+function renderCoachHistory() { try { renderUnifiedHistory(); } catch(e){} }
+function renderHistory() { try { renderUnifiedHistory(); } catch(e){} }
+function renderHistoryInto(containerId, filterFn) {
+  const list=document.getElementById(containerId); if(!list) return;
+  const all=loadHistory().filter(filterFn).sort((a,b)=>b.ts-a.ts);
+  if(!all.length) { list.innerHTML=`<div class="empty-state">Inga sparade sessioner ännu</div>`; return; }
+  list.innerHTML=all.map(s=>{
+    const splitsArr=s.lapSplits||[];
+    const splitN=s.splitCount||0;
+    const tgt=(typeof s.target==='number')?s.target:null;
+    const cmp=s.cmp||(tgt!==null?'fixed':'previous');
+    const splitMode=s.splitCmp||'previous';
+    const bestSplits=computeBestSplits(splitsArr, splitN);
+    const lapsHtml=s.laps.map((t,i)=>{
+      const isBest=t===s.best && s.laps.length>1;
+      const splits=splitsArr[i]||[];
+      const prevSplits=i>0?(splitsArr[i-1]||[]):[];
+      let ref=null;
+      if(cmp==='fixed' && tgt!==null) ref=tgt;
+      else if(cmp==='best') ref=s.best;
+      else if(i>0) ref=s.laps[i-1];
+      const dl = ref!==null ? t-ref : null;
+      let bg='var(--surface)', bd='var(--border)';
+      if(isBest) { bg='rgba(22,163,74,0.25)'; bd='#16a34a'; }
+      else if(dl!==null && dl<0) { bg='rgba(22,163,74,0.18)'; bd='rgba(22,163,74,0.55)'; }
+      else if(dl!==null && dl>0) { bg='rgba(220,38,38,0.15)'; bd='rgba(220,38,38,0.55)'; }
+      const deltaTxt = dl!==null ? ` <span style="color:${dl<0?'#16a34a':'#dc2626'};font-size:11px">(${msToSignedSeconds(dl)})</span>` : '';
+      const headRow = `<span>Varv ${i+1}${isBest?' ★':''}</span><span>${msToDisplay(t)}${deltaTxt}</span>`;
+      if(!splits.length) {
+        return `<div style="display:flex;justify-content:space-between;background:${bg};border:1px solid ${bd};border-radius:8px;padding:8px 10px;margin-top:4px;font-family:var(--mono);font-size:13px">${headRow}</div>`;
+      }
+      const splitRow=renderSplitsRow(splits, prevSplits, splitN, bestSplits, splitMode);
+      return `<details style="margin-top:4px"><summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;background:${bg};border:1px solid ${bd};border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:13px">${headRow}</summary><div style="padding:6px 8px">${splitRow}</div></details>`;
+    }).join('');
+    const title=(s.sessionName||s.track||'Session');
+    return `<div class="swipe-row" data-id="${s.id}"><div class="swipe-bg">RADERA ✕</div><details class="history-card" style="padding:0;overflow:hidden">
+      <summary style="cursor:pointer;list-style:none;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div style="min-width:0;flex:1">
+          <div class="hist-track" style="font-weight:700">${title}</div>
+          <div class="hist-meta" style="font-size:12px;color:var(--text-2);margin-top:2px">${s.dateStr} · ${s.timeStr}${s.bikeName?` · ${s.bikeName}`:''}</div>
+        </div>
+        <span style="font-size:11px;color:var(--text-2)">öppna ▾</span>
+      </summary>
+      <div style="padding:0 14px 14px">
+        ${s.sessionName&&s.track?`<div class="hist-meta" style="font-size:12px;color:var(--text-2);margin-bottom:8px">${s.track} · Pass ${s.dayNumber}${s.runMs?` · drift ${(s.runMs/3600000).toFixed(2)}h`:''}</div>`:''}
+        <div class="hist-stats">
+          <div class="hist-stat"><div class="hist-stat-label">VARV</div><div class="hist-stat-val" style="color:var(--red)">${s.laps.length}</div></div>
+          <div class="hist-stat"><div class="hist-stat-label">BÄSTA</div><div class="hist-stat-val" style="color:var(--green)">${s.best!=null?msToDisplay(s.best):'—'}</div></div>
+          <div class="hist-stat"><div class="hist-stat-label">TOTAL</div><div class="hist-stat-val">${s.totalMs?msToTotalDisplay(s.totalMs):'—'}</div></div>
+        </div>
+        ${s.snapshot?`<img src="${s.snapshot}" alt="Bana" style="width:100%;border-radius:8px;border:1px solid var(--border);margin-top:8px;display:block">`:''}
+        <div style="margin-top:8px">${lapsHtml}</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="hist-x" onclick="event.preventDefault();deleteHistoryEntry('${s.id}')" style="background:transparent;border:1px solid var(--border);color:var(--text-2);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px">✕ Radera</button></div>
+      </div>
+    </details></div>`;
+  }).join('');
+}
+function deleteHistoryEntry(id) {
+  const all=loadHistory().filter(s=>s.id!==id);
+  try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
+  renderHistory();
+}
+function clearHistoryFiltered(coach) {
+  if(!confirm(coach?'Rensa all tränar-historik?':'Rensa all solo-historik?')) return;
+  const kept=loadHistory().filter(s=>!!s.coachMode!==coach);
+  try { localStorage.setItem('mc_sessions', JSON.stringify(kept)); } catch(e){}
+  renderHistory(); showToast('Historik rensad');
+}
+
+function updateTimer() {
+  if(!state.lapStart) {
+    if(state.session&&state.waitingForFirstCrossing) {
+      document.getElementById('bigTimer').textContent='00:00.0';
+      document.getElementById('deltaVsBest').textContent='väntar på passering';
+    }
+    return;
+  }
+  if(state.passFinished) {
+    document.getElementById('bigTimer').textContent='KLART';
+    document.getElementById('bigTimer').className='big-time';
+    document.getElementById('deltaVsBest').textContent='passet är slut – tryck Avsluta';
+    return;
+  }
+  const elapsed=Date.now()-state.lapStart;
+  document.getElementById('bigTimer').textContent=msToDisplay(elapsed);
+  document.getElementById('bigTimer').className='big-time running';
+  if(state.sessionStart) {
+    const total=Date.now()-state.sessionStart;
+    document.getElementById('sc-total').textContent=msToTotalDisplay(total);
+  }
+  // Pass-läge: visa nedräkning eller varv-kvar i delta-raden
+  if(isPassMode() && state.sessionStart) {
+    const cfg=getPassConfig();
+    const totalElapsed=Date.now()-state.sessionStart;
+    const totalMs=cfg.lengthMin*60000;
+    const el=document.getElementById('deltaVsBest');
+    if(!state.passTimeUp && totalElapsed<totalMs) {
+      const left=Math.max(0,totalMs-totalElapsed);
+      const mm=Math.floor(left/60000), ss=Math.floor((left%60000)/1000);
+      el.textContent=`Tid kvar ${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')} (+${cfg.extraLaps}v)`;
+      el.className='delta-val';
+      return;
+    }
+    if(state.passTimeUp && state.passLapsRemaining!=null) {
+      el.textContent=`SISTA VARVEN – ${state.passLapsRemaining} kvar`;
+      el.className='delta-val slower';
+      return;
+    }
+  }
+  if(state.bestLap) {
+    const d=elapsed-state.bestLap;
+    const el=document.getElementById('deltaVsBest');
+    el.textContent=`${msToSignedSeconds(d)}s vs bästa`;
+    el.className='delta-val '+(d<0?'faster':'slower');
+  }
+}
+// Auto-flagga timeUp i pass-läge när minuten passeras (tyst – meddelandet kommer vid nästa passering)
+setInterval(()=>{
+  if(!state.session || !isPassMode() || !state.sessionStart || state.passTimeUp) return;
+  const cfg=getPassConfig();
+  if((Date.now()-state.sessionStart)>=cfg.lengthMin*60000) {
+    state.passTimeUp=true;
+    state.passLapsRemaining=cfg.extraLaps;
+  }
+}, 500);
+
+function recordLap(lapMs) {
+  const completedSplits=state.currentLapSplits.slice();
+  const lapNum=state.lapTimes.length+1;
+  const prevLap=state.lapTimes.length>0?state.lapTimes[state.lapTimes.length-1]:null;
+  const prevBest=state.bestLap;
+  const isPB=!state.bestLap||lapMs<state.bestLap;
+  if(isPB) state.bestLap=lapMs;
+  state.lapTimes.push(lapMs);
+  state.lapSplits.push(completedSplits);
+  const el=document.getElementById('bigTimer');
+  el.className='big-time '+(isPB&&lapNum>1?'flash-green':'flash-red');
+  setTimeout(()=>{ if(state.session) el.className='big-time running'; },1200);
+  document.getElementById('sc-laps').textContent=state.lapTimes.length;
+  document.getElementById('sc-best').textContent=msToDisplay(state.bestLap);
+
+  // Pass-läge: hantera timeUp / extra varv / målgång
+  let isFinishLap=false, roundMsg=null;
+  if(isPassMode()) {
+    const cfg=getPassConfig();
+    if(!state.passTimeUp && state.sessionStart && (Date.now()-state.sessionStart)>=cfg.lengthMin*60000) {
+      state.passTimeUp=true;
+      state.passLapsRemaining=cfg.extraLaps;
+    }
+    if(state.passTimeUp && state.passLapsRemaining!=null) {
+      if(state.passLapsRemaining<=0) {
+        roundMsg='MÅLGÅNG!'; isFinishLap=true; state.passFinished=true;
+      } else {
+        roundMsg=`${state.passLapsRemaining} varv kvar.`;
+        state.passLapsRemaining--;
+        if(state.passLapsRemaining<0) state.passLapsRemaining=0;
+      }
+    }
+  }
+
+  speakLap(lapMs,lapNum,prevLap,prevBest,{isFinishLap,roundMsg});
+  state.previousLapSplits=completedSplits;
+  state.currentLapSplits=[];
+  state.splitLines.forEach(l=>{ l.lastSide=null; l.lastCrossTime=0; });
+  renderLapList();
+  if(isFinishLap) {
+    showToast('🏁 MÅLGÅNG – tryck Avsluta för att spara');
+    document.getElementById('manualBtn').disabled=true;
+  } else if(isPB&&lapNum>1) showToast('🏆 Nytt personbästa!');
+  else showToast(`Varv ${lapNum}: ${msToDisplay(lapMs)}`);
+}
+function manualLap() {
+  if(!state.session) return;
+  if(state.passFinished) { showToast('Passet är klart – tryck Avsluta'); return; }
+  if(!state.lapStart) { startActiveTiming(); flashScreen(); return; }
+  const lapMs=Date.now()-state.lapStart;
+  if(lapMs<3000) return;
+  state.lapStart=Date.now();
+  recordLap(lapMs); flashScreen();
+}
+function renderLapList() {
+  const list=document.getElementById('lapList');
+  if(!state.lapTimes.length) {
+    const text=state.session&&state.waitingForFirstCrossing
+      ? 'Redo i depån – första passering startar tidtagningen'
+      : state.session ? 'Tidtagning startad – nästa passering blir första varvtiden'
+      : 'Starta en session för att börja mäta';
+    list.innerHTML=`<div class="empty-state">${text}</div>`;
+    return;
+  }
+  const minT=Math.min(...state.lapTimes);
+  const tgt=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
+  const cmp=state.comparisonMode||'previous';
+  const splitMode=state.splitCmpMode||'previous';
+  const splitN=state.splitLines.length;
+  const bestSplits=computeBestSplits(state.lapSplits, splitN);
+  list.innerHTML=[...state.lapTimes].reverse().map((t,ri)=>{
+    const i=state.lapTimes.length-ri-1, isBest=t===minT&&state.lapTimes.length>1;
+    let ref=null;
+    if(cmp==='fixed' && tgt!==null) ref=tgt;
+    else if(cmp==='best') ref=minT;
+    else if(i>0) ref=state.lapTimes[i-1];
+    const delta = ref!==null ? t-ref : null;
+    const speed = delta===null ? '' : (delta<0?'is-faster':'is-slower');
+    const cls=['lap-row',isBest?'is-best':speed,ri===0?'is-new':''].filter(Boolean).join(' ');
+    const splits=state.lapSplits[i]||[];
+    const prevSplits=i>0?(state.lapSplits[i-1]||[]):[];
+    const splitHtml=renderSplitsRow(splits, prevSplits, splitN, bestSplits, splitMode);
+    return `<div class="${cls}">
+      <div style="display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center">
+        <span class="lap-num">#${i+1}</span>
+        <span class="lap-time">${msToDisplay(t)}</span>
+        ${delta!==null?`<span class="lap-delta ${delta<0?'faster':'slower'}">${msToSignedSeconds(delta)}s</span>`:'<span></span>'}
+        ${isBest?'<span class="lap-badge">BÄSTA</span>':'<span></span>'}
+      </div>
+      ${splitHtml}
+    </div>`;
+  }).join('');
+}
+function renderSplitsRow(splits, prev, expected, bestSplits, mode) {
+  const n=Math.max(expected||0, splits.length);
+  if(!n) return '';
+  const useBest = mode==='best' && Array.isArray(bestSplits);
+  const cells=[];
+  for(let k=0;k<n;k++) {
+    const s=splits[k];
+    if(s==null) {
+      cells.push(`<div style="font-size:11px;color:var(--text-2);padding:4px 8px;border:1px dashed var(--border);border-radius:6px;text-align:center"><span style="color:${sectorColors[k]||'#888'};font-weight:700">M${k+1}</span> –</div>`);
+      continue;
+    }
+    const ref = useBest ? (bestSplits[k]!=null?bestSplits[k]:null) : (prev?prev[k]:null);
+    let deltaHtml='';
+    if(ref!=null && ref!==s) {
+      const d=s-ref;
+      const cls=d<0?'faster':'slower';
+      deltaHtml=`<span class="lap-delta ${cls}" style="font-size:10px;margin-left:4px">${msToSignedSeconds(d)}</span>`;
+    }
+    cells.push(`<div style="font-size:11px;padding:4px 8px;background:var(--surface-2);border-radius:6px;text-align:center;font-family:var(--mono)"><span style="color:${sectorColors[k]||'#888'};font-weight:700;font-family:inherit">M${k+1}</span> ${msToDisplay(s)}${deltaHtml}</div>`);
+  }
+  return `<div style="display:grid;grid-template-columns:repeat(${n},1fr);gap:6px;margin-top:6px">${cells.join('')}</div>`;
+}
+function computeBestSplits(allSplits, n) {
+  const best=new Array(n).fill(null);
+  for(const arr of allSplits||[]) {
+    if(!Array.isArray(arr)) continue;
+    for(let k=0;k<n;k++) { const v=arr[k]; if(v!=null && (best[k]==null||v<best[k])) best[k]=v; }
+  }
+  return best;
+}
+
+// ─────────────── KARTA ───────────────
+let map, tempMarkers=[], startLayers=[], splitLayers=[];
+function fix7(v) { return parseFloat(v.toFixed(7)); }
+function fixedPt(latlng) { return { lat:fix7(latlng.lat), lng:fix7(latlng.lng) }; }
+
+function initMap() {
+  mapInitialized=true;
+  const center=state.lastPos?[state.lastPos.coords.latitude,state.lastPos.coords.longitude]:[57.707,11.966];
+  map=L.map('map',{zoomControl:true,attributionControl:false}).setView(center,17);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:21,maxNativeZoom:19}).addTo(map);
+  const myIcon=L.divIcon({html:`<div style="width:14px;height:14px;background:#0ea5e9;border-radius:50%;border:3px solid white;box-shadow:0 0 10px rgba(14,165,233,0.6)"></div>`,iconSize:[14,14],iconAnchor:[7,7],className:''});
+  if(state.lastPos) window._myMarker=L.marker([state.lastPos.coords.latitude,state.lastPos.coords.longitude],{icon:myIcon,zIndexOffset:1000}).addTo(map);
+  if(state.startLine.points.length===2) drawStartLineOnMap();
+  state.splitLines.forEach((line,index)=>drawSplitLineOnMap(line,index));
+  map.on('click',onMapClick);
+  updateLineStatus(); updateCoordList(); installRotationGesture();
+}
+
+function startCalibration() {
+  if(!state.gpsStarted) { showToast('Starta GPS först!'); return; }
+  const acc=state.lastPos?Math.round(state.lastPos.coords.accuracy):99;
+  if(acc>15) { showToast('Vänta på bättre GPS-signal'); return; }
+  state.calibrating=true; state.calibSamples=[];
+  document.getElementById('calibModal').style.display='flex';
+  document.getElementById('calibProgress').textContent='0%';
+  document.getElementById('calibRing').style.strokeDashoffset='239';
+  speak('Kalibrerar GPS. Stå stilla.');
+}
+function updateCalibProgress() {
+  const pct=Math.min(100,Math.round(state.calibSamples.length/10*100));
+  document.getElementById('calibProgress').textContent=`${pct}%`;
+  const ring=document.getElementById('calibRing');
+  if(ring) ring.style.strokeDashoffset=String(239-(239*pct/100));
+}
+function cancelCalibration() {
+  state.calibrating=false; state.calibSamples=[];
+  document.getElementById('calibModal').style.display='none';
+  showToast('Kalibrering avbruten');
+}
+function finishCalibration() {
+  state.calibrating=false;
+  const sorted=[...state.calibSamples].sort((a,b)=>a.acc-b.acc);
+  const best=sorted.slice(0,7);
+  const avgAcc=Math.round(best.reduce((a,b)=>a+b.acc,0)/best.length);
+  document.getElementById('calibProgress').textContent='100%';
+  document.getElementById('calibRing').style.strokeDashoffset='0';
+  setTimeout(()=>{
+    document.getElementById('calibModal').style.display='none';
+    state.gpsCalibrated=true; state.gpsCalibPrecision=avgAcc;
+    updateCalibButton(); updateDrawButtonsEnabled();
+    showToast(`✓ GPS kalibrerad ±${avgAcc}m`);
+    speak(`GPS kalibrerad. Precision plus minus ${avgAcc} meter.`);
+  },400);
+}
+function updateCalibButton() {
+  const btn=document.getElementById('calibMasterBtn'); if(!btn) return;
+  if(state.gpsCalibrated) { btn.className='calib-master calibrated'; btn.textContent=`✓ Kalibrerad ±${state.gpsCalibPrecision}m`; }
+  else { btn.className='calib-master uncal'; btn.textContent='📡 Kalibrera GPS'; }
+}
+function updateDrawButtonsEnabled() {
+  const en=state.gpsCalibrated;
+  const a=document.getElementById('drawStartBtn'), b=document.getElementById('drawSplitBtn');
+  if(a) a.disabled=!en;
+  if(b) b.disabled=!en||state.splitLines.length>=3;
+}
+
+function onMapClick(e) {
+  if(!state.drawMode) return;
+  const pt=fixedPt(e.latlng);
+  const color=state.drawMode==='start'?'#dc2626':sectorColors[state.splitLines.length];
+  const icon=L.divIcon({html:`<div style="width:12px;height:12px;background:${color};border-radius:50%;border:2px solid white;"></div>`,iconSize:[12,12],iconAnchor:[6,6],className:''});
+  tempMarkers.push(L.marker([pt.lat,pt.lng],{icon}).addTo(map));
+  const points=state.drawMode==='start'?state.startLine.points:state.currentSplitPoints;
+  points.push(pt);
+  if(points.length===2) {
+    if(state.drawMode==='start') {
+      state.startLine.active=true; state.startLine.lastSide=null;
+      drawStartLineOnMap();
+      showToast('✓ Röd startlinje satt'); speak('Startlinje markerad.');
+    } else {
+      addSplitLine(points);
+      showToast(`✓ Mellantid ${state.splitLines.length} satt`);
+    }
+    finishDrawMode(); updateCoordList();
+  } else {
+    document.getElementById('mapInstrText').innerHTML='Punkt 1 satt. Tap nu för <strong>punkt 2</strong> – andra sidan av linjen.';
+  }
+}
+function startDrawStartLine() {
+  if(!state.gpsCalibrated) { showToast('Kalibrera GPS först'); return; }
+  if(state.drawMode==='start') { finishDrawMode(); return; }
+  state.startLine.points=[]; state.startLine.active=false; state.startLine.lastSide=null;
+  startLayers.forEach(l=>map.removeLayer(l)); startLayers=[];
+  beginDrawMode('start','Tap på kartan för <strong>punkt 1</strong> – ena sidan av startlinjen.');
+}
+function startDrawSplitLine() {
+  if(!state.gpsCalibrated) { showToast('Kalibrera GPS först'); return; }
+  if(state.splitLines.length>=3) { showToast('Max tre mellantider'); return; }
+  if(state.drawMode==='split') { finishDrawMode(); return; }
+  state.currentSplitPoints=[];
+  beginDrawMode('split',`Tap på kartan för <strong>punkt 1</strong> – mellantid ${state.splitLines.length+1}.`);
+}
+function beginDrawMode(mode,text) {
+  finishDrawMode(false);
+  state.drawMode=mode;
+  document.getElementById('drawModeBadge').style.display='block';
+  document.getElementById('drawStartBtn').textContent=mode==='start'?'Avbryt':'Startlinje';
+  document.getElementById('drawSplitBtn').textContent=mode==='split'?'Avbryt':'+ Mellantid';
+  document.getElementById('mapInstrText').innerHTML=text;
+  if(map) map.getContainer().style.cursor='crosshair';
+}
+function finishDrawMode(resetText=true) {
+  state.drawMode=null; state.currentSplitPoints=[];
+  tempMarkers.forEach(m=>map.removeLayer(m)); tempMarkers=[];
+  if(map) map.getContainer().style.cursor='';
+  document.getElementById('drawModeBadge').style.display='none';
+  document.getElementById('drawStartBtn').textContent='Startlinje';
+  document.getElementById('drawSplitBtn').textContent='+ Mellantid';
+  if(resetText) document.getElementById('mapInstrText').innerHTML=state.gpsCalibrated
+    ? 'Tap <strong>Startlinje</strong> eller <strong>+ Mellantid</strong> för att rita.'
+    : 'Kalibrera GPS först. Rita sedan en <strong>röd startlinje</strong> och upp till <strong>tre mellantider</strong>.';
+}
+
+function drawStartLineOnMap() {
+  startLayers.forEach(l=>map.removeLayer(l)); startLayers=[];
+  tempMarkers.forEach(m=>map.removeLayer(m)); tempMarkers=[];
+  const p1=state.startLine.points[0], p2=state.startLine.points[1];
+  const line=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{color:'#dc2626',weight:6,opacity:0.95,dashArray:'12,4'}).addTo(map);
+  line.on('click',(e)=>{ L.DomEvent.stopPropagation(e); selectLine({type:'start'}); });
+  const m1=createEndpointMarker(p1,'#dc2626',(latlng)=>{ state.startLine.points[0]=fixedPt(latlng); redrawStart(); });
+  const m2=createEndpointMarker(p2,'#dc2626',(latlng)=>{ state.startLine.points[1]=fixedPt(latlng); redrawStart(); });
+  startLayers=[line,m1,m2];
+  map.fitBounds([[p1.lat,p1.lng],[p2.lat,p2.lng]],{padding:[80,80],maxZoom:19});
+  updateLineStatus();
+}
+function redrawStart() { drawStartLineOnMap(); updateCoordList(); }
+function addSplitLine(points) {
+  const index=state.splitLines.length;
+  const line={points:points.slice(), color:sectorColors[index], lastSide:null, lastCrossTime:0};
+  state.splitLines.push(line); state.currentSplitPoints=[];
+  drawSplitLineOnMap(line,index);
+  updateLineStatus(); updateDrawButtonsEnabled();
+}
+function drawSplitLineOnMap(line,index) {
+  splitLayers=splitLayers.filter(rec=>{ if(rec.index===index){ rec.layers.forEach(l=>map.removeLayer(l)); return false;} return true; });
+  const p1=line.points[0], p2=line.points[1], color=line.color||sectorColors[index];
+  const layer=L.polyline([[p1.lat,p1.lng],[p2.lat,p2.lng]],{color,weight:5,opacity:0.95,dashArray:'8,4'}).addTo(map);
+  layer.on('click',(e)=>{ L.DomEvent.stopPropagation(e); selectLine({type:'split',index}); });
+  const m1=createEndpointMarker(p1,color,(latlng)=>{ line.points[0]=fixedPt(latlng); redrawSplit(index); });
+  const m2=createEndpointMarker(p2,color,(latlng)=>{ line.points[1]=fixedPt(latlng); redrawSplit(index); });
+  const labelIcon=L.divIcon({html:`<div style="background:${color};color:#fff;border-radius:999px;padding:2px 8px;font:600 11px Inter,sans-serif;border:2px solid white;">M${index+1}</div>`,iconSize:[30,20],iconAnchor:[15,10],className:''});
+  const label=L.marker([(p1.lat+p2.lat)/2,(p1.lng+p2.lng)/2],{icon:labelIcon}).addTo(map);
+  splitLayers.push({index, layers:[layer,m1,m2,label]});
+}
+function redrawSplit(index) { drawSplitLineOnMap(state.splitLines[index], index); updateCoordList(); }
+function createEndpointMarker(pt,color,onMove) {
+  const icon=L.divIcon({html:`<div style="width:18px;height:18px;background:${color};border-radius:50%;border:3px solid white;box-shadow:0 1px 4px rgba(0,0,0,0.3);"></div>`,iconSize:[18,18],iconAnchor:[9,9],className:''});
+  const m=L.marker([pt.lat,pt.lng],{icon, draggable:true, autoPan:true}).addTo(map);
+  m.on('drag',(e)=>onMove(e.target.getLatLng()));
+  m.on('dragend',(e)=>{ onMove(e.target.getLatLng()); updateCoordList(); });
+  return m;
+}
+
+function selectLine(sel) { state.selectedLine=sel; updateCoordList(); showToast('Linje markerad – två fingrar för att rotera'); }
+function getSelectedLineRef() {
+  if(!state.selectedLine) return null;
+  if(state.selectedLine.type==='start') return state.startLine.points;
+  return state.splitLines[state.selectedLine.index]?.points;
+}
+let rotateState=null;
+function installRotationGesture() {
+  const container=map.getContainer();
+  container.addEventListener('touchstart',(e)=>{
+    if(e.touches.length===2 && state.selectedLine) {
+      const pts=getSelectedLineRef(); if(!pts||pts.length<2) return;
+      e.preventDefault();
+      map.dragging.disable(); map.touchZoom.disable();
+      const a=e.touches[0], b=e.touches[1];
+      rotateState={ startAngle:Math.atan2(b.clientY-a.clientY, b.clientX-a.clientX), origPts:pts.map(p=>({...p})) };
+    }
+  },{passive:false});
+  container.addEventListener('touchmove',(e)=>{
+    if(rotateState && e.touches.length===2) {
+      e.preventDefault();
+      const a=e.touches[0], b=e.touches[1];
+      const ang=Math.atan2(b.clientY-a.clientY, b.clientX-a.clientX);
+      applyRotationToSelected(ang-rotateState.startAngle, rotateState.origPts);
+    }
+  },{passive:false});
+  container.addEventListener('touchend',(e)=>{
+    if(rotateState && e.touches.length<2) {
+      rotateState=null; map.dragging.enable(); map.touchZoom.enable();
+      if(state.selectedLine?.type==='start') redrawStart();
+      else if(state.selectedLine) redrawSplit(state.selectedLine.index);
+    }
+  });
+}
+function applyRotationToSelected(deltaRad, origPts) {
+  const mid={lat:(origPts[0].lat+origPts[1].lat)/2, lng:(origPts[0].lng+origPts[1].lng)/2};
+  const cosA=Math.cos(deltaRad), sinA=Math.sin(deltaRad);
+  const lngScale=Math.cos(mid.lat*Math.PI/180);
+  const newPts=origPts.map(p=>{
+    const dx=(p.lng-mid.lng)*lngScale, dy=p.lat-mid.lat;
+    const nx=dx*cosA - dy*sinA, ny=dx*sinA + dy*cosA;
+    return { lat:fix7(mid.lat+ny), lng:fix7(mid.lng+nx/lngScale) };
+  });
+  if(state.selectedLine.type==='start') { state.startLine.points=newPts; drawStartLineOnMap(); }
+  else { state.splitLines[state.selectedLine.index].points=newPts; drawSplitLineOnMap(state.splitLines[state.selectedLine.index], state.selectedLine.index); }
+}
+
+function clearAllLines() {
+  state.startLine={points:[], active:false, lastSide:null, lastCrossTime:0};
+  state.splitLines=[]; state.currentSplitPoints=[]; state.currentLapSplits=[]; state.previousLapSplits=[];
+  state.gpsCalibrated=false; state.gpsCalibPrecision=null; state.selectedLine=null;
+  state.trackName=''; setSessionTrackName('');
+  if(map) {
+    startLayers.forEach(l=>map.removeLayer(l)); startLayers=[];
+    splitLayers.forEach(rec=>rec.layers.forEach(l=>map.removeLayer(l))); splitLayers=[];
+  }
+  finishDrawMode(); updateCalibButton(); updateDrawButtonsEnabled();
+  updateLineStatus(); updateCoordList();
+  showToast('Alla linjer rensade – kalibrera om');
+}
+function updateLineStatus() {
+  const dot=document.getElementById('lineDot'), text=document.getElementById('lineText');
+  if(!dot||!text) return;
+  if(state.startLine.active) {
+    dot.className='line-dot set';
+    text.innerHTML=`Startlinje aktiv – <strong>${state.splitLines.length} mellantider</strong>`;
+  } else {
+    dot.className='line-dot unset';
+    text.innerHTML='Ingen startlinje – gå till <strong>Karta</strong>';
+  }
+}
+function updateCoordList() {
+  const list=document.getElementById('lineCoordList'); if(!list) return;
+  const rows=[];
+  if(state.startLine.points.length===2) {
+    const sel=state.selectedLine?.type==='start'?'selected':'';
+    const p1=state.startLine.points[0], p2=state.startLine.points[1];
+    rows.push(`<div class="line-coord-row ${sel}" onclick="selectLineUI('start')"><span class="line-coord-dot" style="background:#dc2626"></span><span class="line-coord-label">START</span><span class="line-coord-text">${p1.lat.toFixed(7)}, ${p1.lng.toFixed(7)} → ${p2.lat.toFixed(7)}, ${p2.lng.toFixed(7)}</span></div>`);
+  }
+  state.splitLines.forEach((line,i)=>{
+    const sel=state.selectedLine?.type==='split'&&state.selectedLine.index===i?'selected':'';
+    const p1=line.points[0], p2=line.points[1];
+    rows.push(`<div class="line-coord-row ${sel}" onclick="selectLineUI('split',${i})"><span class="line-coord-dot" style="background:${line.color}"></span><span class="line-coord-label">M${i+1}</span><span class="line-coord-text">${p1.lat.toFixed(7)}, ${p1.lng.toFixed(7)} → ${p2.lat.toFixed(7)}, ${p2.lng.toFixed(7)}</span></div>`);
+  });
+  list.innerHTML=rows.join('');
+}
+function selectLineUI(type,index) {
+  if(state.selectedLine && state.selectedLine.type===type && state.selectedLine.index===index) state.selectedLine=null;
+  else state.selectedLine={type, index};
+  updateCoordList();
+}
+function centerOnMe() {
+  if(!state.lastPos||!map){ showToast('GPS inte klar ännu'); return; }
+  map.setView([state.lastPos.coords.latitude,state.lastPos.coords.longitude],18);
+}
+
+function saveSettings() { showToast('✓ Sparat'); switchTab('session'); }
+function snapshotSessionVoice() {
+  state.comparisonMode=document.getElementById('comparisonModeInput')?.value||'previous';
+  state.splitCmpMode=document.getElementById('splitCmpInput')?.value||'previous';
+  state.totalCalloutMinutes=parseTotalCalloutMinutes(document.getElementById('totalCalloutInput')?.value||'');
+  state.targetLap=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
+}
+function loadSessionVoice() {
+  let v={}; try { v=JSON.parse(localStorage.getItem('mc_voice_session')||'{}'); } catch(e){}
+  const set=(id,prop,def)=>{ const el=document.getElementById(id); if(!el) return; if(el.type==='checkbox') el.checked=v[prop]!==undefined?!!v[prop]:def; else el.value=v[prop]!==undefined?v[prop]:def; };
+  set('v-laptime','laptime',true); set('v-delta','delta',true); set('v-pb','pb',true);
+  set('comparisonModeInput','cmp','previous'); set('totalCalloutInput','total','10,15,20,25'); set('targetLapInput','target','');
+  set('splitCmpInput','splitCmp','previous');
+}
+function saveSessionVoice() {
+  const v={
+    laptime:document.getElementById('v-laptime')?.checked,
+    delta:document.getElementById('v-delta')?.checked,
+    pb:document.getElementById('v-pb')?.checked,
+    cmp:document.getElementById('comparisonModeInput')?.value,
+    total:document.getElementById('totalCalloutInput')?.value,
+    target:document.getElementById('targetLapInput')?.value,
+    splitCmp:document.getElementById('splitCmpInput')?.value
+  };
+  try { localStorage.setItem('mc_voice_session', JSON.stringify(v)); } catch(e){}
+}
+function loadCoachVoice() {
+  let v={}; try { v=JSON.parse(localStorage.getItem('mc_voice_coach')||'{}'); } catch(e){}
+  const set=(id,prop,def)=>{ const el=document.getElementById(id); if(!el) return; if(el.type==='checkbox') el.checked=v[prop]!==undefined?!!v[prop]:def; else el.value=v[prop]!==undefined?v[prop]:def; };
+  set('cv-laptime','laptime',true); set('cv-delta','delta',true);
+  set('cv-comparisonMode','cmp','previous'); set('cv-totalCallout','total','10,15,20,25'); set('cv-targetLap','target','');
+  set('cv-splitCmp','splitCmp','previous');
+}
+function saveCoachVoice() {
+  const v={
+    laptime:document.getElementById('cv-laptime')?.checked,
+    delta:document.getElementById('cv-delta')?.checked,
+    cmp:document.getElementById('cv-comparisonMode')?.value,
+    total:document.getElementById('cv-totalCallout')?.value,
+    target:document.getElementById('cv-targetLap')?.value,
+    splitCmp:document.getElementById('cv-splitCmp')?.value
+  };
+  try { localStorage.setItem('mc_voice_coach', JSON.stringify(v)); } catch(e){}
+}
+document.addEventListener('change', e=>{
+  if(!e.target||!e.target.id) return;
+  if(['v-laptime','v-delta','v-pb','comparisonModeInput','totalCalloutInput','targetLapInput','splitCmpInput'].includes(e.target.id)) { saveSessionVoice(); snapshotSessionVoice(); renderLapList&&renderLapList(); }
+  if(['cv-laptime','cv-delta','cv-comparisonMode','cv-totalCallout','cv-targetLap','cv-splitCmp'].includes(e.target.id)) { saveCoachVoice(); renderCoachView&&renderCoachView(); }
+});
+setTimeout(()=>{ loadSessionVoice(); loadCoachVoice(); loadPassPrefs(); try { state.trackDiscipline=localStorage.getItem('mc_track_discipline')||'cross'; } catch(e){} setTrackDiscipline(state.trackDiscipline||'cross'); },10);
+function loadPassPrefs() {
+  let v={}; try { v=JSON.parse(localStorage.getItem('mc_pass_prefs')||'{}'); } catch(e){}
+  const cb=document.getElementById('useStructuredPass');
+  const card=document.getElementById('sessionPassCard');
+  const lm=document.getElementById('sessionLengthMin');
+  const el=document.getElementById('sessionExtraLaps');
+  if(cb) cb.checked=!!v.use;
+  if(lm && v.lengthMin!=null) lm.value=v.lengthMin;
+  if(el && v.extraLaps!=null) el.value=v.extraLaps;
+  if(card) card.style.display=cb?.checked?'grid':'none';
+  cb?.addEventListener('change',()=>{ if(card) card.style.display=cb.checked?'grid':'none'; savePassPrefs(); });
+  lm?.addEventListener('change',savePassPrefs);
+  el?.addEventListener('change',savePassPrefs);
+}
+function savePassPrefs() {
+  const v={
+    use:document.getElementById('useStructuredPass')?.checked,
+    lengthMin:document.getElementById('sessionLengthMin')?.value,
+    extraLaps:document.getElementById('sessionExtraLaps')?.value
+  };
+  try { localStorage.setItem('mc_pass_prefs', JSON.stringify(v)); } catch(e){}
+}
+function getTotalCalloutPhrase(now) {
+  if(!state.sessionStart||!state.totalCalloutMinutes.length) return null;
+  const elapsedMin=(now-state.sessionStart)/60000;
+  let advanced=false;
+  while(state.nextTotalCalloutIndex<state.totalCalloutMinutes.length
+        && elapsedMin>=state.totalCalloutMinutes[state.nextTotalCalloutIndex]) {
+    state.nextTotalCalloutIndex++;
+    advanced=true;
+  }
+  if(!advanced) return null;
+  const rounded=Math.round(elapsedMin);
+  return `Totaltid ${formatMinutesPhrase(rounded)}.`;
+}
+function formatMinutesPhrase(n) {
+  if(n===1) return 'en minut';
+  return `${n} minuter`;
+}
+
+function updateStats() {
+  if(!state.lapTimes.length) return;
+  const best=Math.min(...state.lapTimes), worst=Math.max(...state.lapTimes);
+  const avg=state.lapTimes.reduce((a,b)=>a+b,0)/state.lapTimes.length;
+  const track=document.getElementById('trackNameTop').value||document.getElementById('trackNameInput').value||'Okänd bana';
+  document.getElementById('statsPB').textContent=msToDisplay(best);
+  document.getElementById('statsPBTrack').textContent=track;
+  document.getElementById('st-laps').textContent=state.lapTimes.length;
+  document.getElementById('st-avg').textContent=msToDisplay(avg);
+  document.getElementById('st-best').textContent=msToDisplay(best);
+  document.getElementById('st-worst').textContent=msToDisplay(worst);
+  const chart=document.getElementById('barChart');
+  const maxT=Math.max(...state.lapTimes), minT=Math.min(...state.lapTimes), range=maxT-minT||1;
+  chart.innerHTML=state.lapTimes.map((t,i)=>{
+    const pct=15+((t-minT)/range)*80, isBest=t===minT;
+    return `<div class="bar-wrap"><div class="bar ${isBest?'is-best':'normal'}" style="height:${100-pct+15}%"></div><div class="bar-num">${i+1}</div></div>`;
+  }).join('');
+}
+
+function setTheme(name) {
+  const valid=['light','dark','racing'];
+  if(!valid.includes(name)) name='light';
+  document.documentElement.setAttribute('data-theme', name);
+  try { localStorage.setItem('mc_theme', name); } catch(e){}
+  document.querySelectorAll('.theme-opt').forEach(b=>{
+    b.classList.toggle('active', b.dataset.themeOpt===name);
+  });
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta) {
+    const c=getComputedStyle(document.documentElement).getPropertyValue('--red').trim();
+    if(c) meta.setAttribute('content', c);
+  }
+}
+(function initTheme(){
+  let saved='light';
+  try { saved=localStorage.getItem('mc_theme')||'light'; } catch(e){}
+  setTheme(saved);
+})();
+
+function loadProfile() {
+  try { state.profile=JSON.parse(localStorage.getItem('mc_profile'))||{name:'',number:'',bikes:[]}; } catch(e){ state.profile={name:'',number:'',bikes:[]}; }
+  if(!state.profile.bikes) state.profile.bikes=[];
+  try { state.selectedBikeId=localStorage.getItem('mc_selected_bike')||null; } catch(e){}
+}
+function saveProfile() {
+  try { localStorage.setItem('mc_profile', JSON.stringify(state.profile)); } catch(e){}
+}
+function renderProfile() {
+  const n=document.getElementById('profileNameInput'); if(n) n.value=state.profile.name||'';
+  const r=document.getElementById('profileNumberInput'); if(r) r.value=state.profile.number||'';
+  renderBikesList(); renderBikeSelect();
+}
+function ensureService(b) {
+  if(!b.service) b.service={ isNew:true, oilInterval:10, log:[] };
+  if(b.service.isNew==null) b.service.isNew=true;
+  if(!b.service.oilInterval) b.service.oilInterval=10;
+  if(!Array.isArray(b.service.log)) b.service.log=[];
+  return b.service;
+}
+function bikeServiceStatus(b) {
+  const s=ensureService(b); const interval=s.oilInterval||10;
+  const log=s.log.slice().sort((a,b)=>a.hours-b.hours);
+  const oils=log.filter(e=>e.type==='oil');
+  const filters=log.filter(e=>e.type==='oilfilter');
+  let nextOil;
+  if(oils.length===0) nextOil = s.isNew ? 5 : interval;
+  else nextOil = oils[oils.length-1].hours + interval;
+  const lastFilterH = filters.length ? filters[filters.length-1].hours : -Infinity;
+  const oilsSinceFilter = oils.filter(o=>o.hours>lastFilterH).length;
+  let nextFilter;
+  if(filters.length===0) {
+    if(oils.length>=2) nextFilter=oils[1].hours;
+    else if(oils.length===1) nextFilter=oils[0].hours+interval;
+    else nextFilter = (s.isNew?5:interval);
+  } else {
+    if(oilsSinceFilter>=2) nextFilter=oils[oils.length-1].hours;
+    else if(oilsSinceFilter===1) nextFilter=oils[oils.length-1].hours+interval;
+    else nextFilter=(oils.length?oils[oils.length-1].hours:0)+interval;
+  }
+  return { nextOil, nextFilter };
+}
+function statusBadge(due, current) {
+  const diff=due-current;
+  let bg='#16a34a', txt='#fff', label=t('om')+' '+diff.toFixed(1)+'h';
+  if(diff<=0) { bg='#dc2626'; label=t('NU')+' ('+Math.abs(diff).toFixed(1)+'h '+t('över')+')'; }
+  else if(diff<=1) { bg='#f59e0b'; label=t('snart')+' ('+diff.toFixed(1)+'h)'; }
+  return `<span style="background:${bg};color:${txt};padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600">${label}</span>`;
+}
+function renderServiceLog(b) {
+  const s=ensureService(b);
+  const log=s.log.slice().sort((a,b)=>b.hours-a.hours);
+  if(!log.length) return `<div style="color:var(--text-2);font-size:12px;padding:6px 0">${t('Inga noteringar ännu')}</div>`;
+  return log.map(e=>{
+    const label=e.type==='oil'?'🛢️ '+t('Oljebyte'):e.type==='oilfilter'?'🔧 '+t('Oljefilterbyte'):'📝 '+(e.label||t('Notering'));
+    const date=e.date?new Date(e.date).toLocaleDateString(state.lang==='en'?'en-GB':'sv-SE'):'';
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--border);font-size:12px">
+      <div><div style="font-weight:600">${label}</div><div style="color:var(--text-2)">${date} · ${t('vid')} ${e.hours.toFixed(1)}h${e.note?' · '+escapeHtml(e.note):''}</div></div>
+      <button class="text-btn-danger" style="padding:2px 6px;font-size:11px" onclick="deleteServiceEntry('${b.id}','${e.id}')">✕</button>
+    </div>`;
+  }).join('');
+}
+function renderBikesList() {
+  const box=document.getElementById('bikesList'); if(!box) return;
+  if(!state.profile.bikes.length) { box.innerHTML=`<div class="empty-state" style="padding:24px;text-align:center;color:var(--text-2);font-size:13px;border:1px dashed var(--border);border-radius:14px">🏍️ ${t('Inga motorcyklar tillagda')}</div>`; return; }
+  box.innerHTML=state.profile.bikes.map(b=>{
+    const s=ensureService(b);
+    const cur=b.hours||0;
+    const st=bikeServiceStatus(b);
+    const open=state._openServiceBikeId===b.id;
+    const oilDiff = st.nextOil - cur;
+    const filDiff = st.nextFilter - cur;
+    const tone = (d)=> d<=0 ? {bg:'rgba(220,38,38,0.12)',br:'rgba(220,38,38,0.45)',fg:'#dc2626'}
+                       : d<=1 ? {bg:'rgba(245,158,11,0.12)',br:'rgba(245,158,11,0.45)',fg:'#f59e0b'}
+                              : {bg:'rgba(22,163,74,0.10)',br:'rgba(22,163,74,0.40)',fg:'#16a34a'};
+    const oilTone = tone(oilDiff), filTone = tone(filDiff);
+    return `
+    <div style="border:1px solid var(--border);border-radius:16px;padding:0;background:var(--surface-2);overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:14px 16px 10px">
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:700;font-size:17px;letter-spacing:-0.2px;line-height:1.2">${escapeHtml(b.name)}</div>
+          <div style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 10px;background:var(--surface);border:1px solid var(--border);border-radius:999px;font-size:11px;color:var(--text-2);font-weight:600;letter-spacing:0.3px">
+            <span style="opacity:0.7">⏱</span><span style="font-family:var(--mono);color:var(--text)">${cur.toFixed(1)}h</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button title="${t('Byt namn')}" onclick="renameBike('${b.id}')" style="width:32px;height:32px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center">✎</button>
+          <button title="${t('Ta bort')}" onclick="deleteBike('${b.id}')" style="width:32px;height:32px;border:1px solid rgba(220,38,38,0.4);border-radius:8px;background:transparent;color:#dc2626;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center">🗑</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;padding:0 16px 12px">
+        <span style="font-size:11px;color:var(--text-2);text-transform:uppercase;letter-spacing:1px;font-weight:600">${t('Timmar')}</span>
+        <div style="position:relative;flex:1">
+          <input type="number" step="0.1" min="0" value="${cur.toFixed(1)}" onchange="updateBikeHours('${b.id}', this.value)" style="width:100%;padding:8px 32px 8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-family:var(--mono);font-size:14px;font-weight:600">
+          <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--text-2);font-size:12px;font-weight:600;pointer-events:none">h</span>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px 12px">
+        <div style="border:1px solid ${oilTone.br};background:${oilTone.bg};border-radius:12px;padding:10px 12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <span style="font-size:18px">🛢️</span>
+            <span style="color:${oilTone.fg};font-size:11px;font-weight:700;letter-spacing:0.3px;text-transform:uppercase">${oilDiff<=0?t('NU'):oilDiff<=1?t('snart'):t('om')+' '+oilDiff.toFixed(1)+'h'}</span>
+          </div>
+          <div style="font-size:10px;color:var(--text-2);text-transform:uppercase;letter-spacing:0.5px;font-weight:600">${t('Olja')}</div>
+          <div style="font-family:var(--mono);font-size:13px;font-weight:700;color:var(--text)">${st.nextOil.toFixed(1)}h</div>
+        </div>
+        <div style="border:1px solid ${filTone.br};background:${filTone.bg};border-radius:12px;padding:10px 12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <span style="font-size:18px">🔧</span>
+            <span style="color:${filTone.fg};font-size:11px;font-weight:700;letter-spacing:0.3px;text-transform:uppercase">${filDiff<=0?t('NU'):filDiff<=1?t('snart'):t('om')+' '+filDiff.toFixed(1)+'h'}</span>
+          </div>
+          <div style="font-size:10px;color:var(--text-2);text-transform:uppercase;letter-spacing:0.5px;font-weight:600">${t('Filter')}</div>
+          <div style="font-family:var(--mono);font-size:13px;font-weight:700;color:var(--text)">${st.nextFilter.toFixed(1)}h</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;padding:0 16px 12px">
+        <button onclick="logService('${b.id}','oil')" style="flex:1;padding:9px 6px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);cursor:pointer;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px">
+          <span style="font-size:14px">🛢️</span><span>+ ${t('Olja')}</span>
+        </button>
+        <button onclick="logService('${b.id}','oilfilter')" style="flex:1;padding:9px 6px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);cursor:pointer;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px">
+          <span style="font-size:14px">🔧</span><span>+ ${t('Filter')}</span>
+        </button>
+        <button onclick="logService('${b.id}','other')" style="flex:1;padding:9px 6px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);cursor:pointer;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px">
+          <span style="font-size:14px">📝</span><span>+ ${t('Övrigt')}</span>
+        </button>
+      </div>
+      <button onclick="toggleServiceBook('${b.id}')" style="width:100%;padding:11px;border:none;border-top:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:12px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px">
+        <span style="font-size:13px">📖</span>
+        <span>${t('Servicebok')}</span>
+        <span style="color:var(--text-2);font-size:10px;margin-left:4px">${open?'▲':'▼'}</span>
+      </button>
+      ${open?`
+      <div style="padding:14px 16px;background:var(--surface);border-top:1px solid var(--border)">
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:12px;margin-bottom:14px;padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px">
+          <label style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span style="color:var(--text-2)">${t('Ny hoj (första oljebyte vid 5h)')}</span>
+            <input type="checkbox" ${s.isNew?'checked':''} onchange="setBikeNew('${b.id}',this.checked)" style="width:16px;height:16px;accent-color:var(--red);cursor:pointer">
+          </label>
+          <label style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span style="color:var(--text-2)">${t('Oljebyte intervall (h)')}</span>
+            <input type="number" step="0.5" min="1" value="${s.oilInterval}" onchange="setOilInterval('${b.id}',this.value)" style="width:80px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font-family:var(--mono);text-align:right">
+          </label>
+        </div>
+        <div style="font-size:10px;color:var(--text-2);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin-bottom:8px">${t('Logg')}</div>
+        ${renderServiceLog(b)}
+      </div>`:''}
+    </div>`;
+  }).join('');
+}
+function toggleServiceBook(id){ state._openServiceBikeId = state._openServiceBikeId===id ? null : id; renderBikesList(); }
+function setBikeNew(id,val){ const b=state.profile.bikes.find(x=>x.id===id); if(!b) return; ensureService(b).isNew=!!val; saveProfile(); renderBikesList(); }
+function setOilInterval(id,val){ const b=state.profile.bikes.find(x=>x.id===id); if(!b) return; const v=parseFloat(String(val).replace(',','.')); if(!Number.isFinite(v)||v<=0) return renderBikesList(); ensureService(b).oilInterval=v; saveProfile(); renderBikesList(); }
+function logService(id,type){
+  const b=state.profile.bikes.find(x=>x.id===id); if(!b) return;
+  const cur=(b.hours||0).toFixed(1);
+  let customLabel='';
+  if(type==='other') {
+    customLabel=prompt('Vad utfördes? (t.ex. Drivpaket, Stötdämparservice, Bromsbelägg)','');
+    if(customLabel===null) return;
+    customLabel=customLabel.trim();
+    if(!customLabel) { showToast('Beskrivning krävs'); return; }
+  }
+  const label=type==='oil'?'oljebyte':type==='oilfilter'?'oljefilterbyte':customLabel.toLowerCase();
+  const hStr=prompt(`Vid hur många timmar utfördes ${label}?`, cur);
+  if(hStr===null) return;
+  const h=parseFloat(String(hStr).replace(',','.'));
+  if(!Number.isFinite(h)||h<0) { showToast('Ogiltigt timvärde'); return; }
+  const note=prompt('Notering (valfritt):','')||'';
+  const entry={ id:'sv'+Date.now(), type, hours:h, date:Date.now(), note:note.trim() };
+  if(type==='other') entry.label=customLabel;
+  ensureService(b).log.push(entry);
+  saveProfile(); renderBikesList();
+  showToast('✓ Service loggad');
+}
+function deleteServiceEntry(bikeId,entryId){
+  const b=state.profile.bikes.find(x=>x.id===bikeId); if(!b) return;
+  if(!confirm('Ta bort posten?')) return;
+  ensureService(b).log=b.service.log.filter(e=>e.id!==entryId);
+  saveProfile(); renderBikesList();
+}
+function escapeHtml(s){return String(s||'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);}
+function addBikePrompt() {
+  const name=prompt('Namn på motorcykeln (t.ex. Yamaha YZ250F):'); if(!name||!name.trim()) return;
+  const hStr=prompt('Aktuell timräknare (timmar, t.ex. 47.5):','0');
+  if(hStr===null) return;
+  const h=parseFloat((hStr||'0').replace(',','.'))||0;
+  state.profile.bikes.push({id:'b'+Date.now(), name:name.trim(), hours:Math.max(0,h)});
+  saveProfile(); renderBikesList(); renderBikeSelect();
+  showToast('✓ Motorcykel tillagd');
+}
+function deleteBike(id) {
+  if(!confirm('Ta bort motorcykeln?')) return;
+  state.profile.bikes=state.profile.bikes.filter(b=>b.id!==id);
+  if(state.selectedBikeId===id) { state.selectedBikeId=null; try{localStorage.removeItem('mc_selected_bike');}catch(e){} }
+  saveProfile(); renderBikesList(); renderBikeSelect();
+}
+function renameBike(id) {
+  const b=state.profile.bikes.find(x=>x.id===id); if(!b) return;
+  const n=prompt('Nytt namn:', b.name); if(!n||!n.trim()) return;
+  b.name=n.trim(); saveProfile(); renderBikesList(); renderBikeSelect();
+}
+function updateBikeHours(id, val) {
+  const b=state.profile.bikes.find(x=>x.id===id); if(!b) return;
+  const v=parseFloat(String(val).replace(',','.'));
+  if(!Number.isFinite(v)||v<0) { renderBikesList(); return; }
+  b.hours=v; saveProfile(); showToast('✓ Timmar uppdaterade');
+}
+function renderBikeSelect() {
+  const sel=document.getElementById('bikeSelectTop'); if(!sel) return;
+  if(!state.profile.bikes.length) { sel.innerHTML='<option value="">Ingen motorcykel – lägg till i Inställn.</option>'; return; }
+  const opts=['<option value="">– Välj motorcykel –</option>'].concat(
+    state.profile.bikes.map(b=>`<option value="${b.id}">${escapeHtml(b.name)} · ${(b.hours||0).toFixed(1)}h</option>`)
+  );
+  sel.innerHTML=opts.join('');
+  if(state.selectedBikeId && state.profile.bikes.some(b=>b.id===state.selectedBikeId)) sel.value=state.selectedBikeId;
+}
+document.addEventListener('change', e=>{
+  if(e.target && e.target.id==='bikeSelectTop') {
+    state.selectedBikeId=e.target.value||null;
+    try { if(state.selectedBikeId) localStorage.setItem('mc_selected_bike', state.selectedBikeId); else localStorage.removeItem('mc_selected_bike'); } catch(e){}
+  }
+  if(e.target && e.target.id==='profileNameInput') { state.profile.name=e.target.value; saveProfile(); }
+  if(e.target && e.target.id==='profileNumberInput') { state.profile.number=e.target.value; saveProfile(); }
+});
+loadProfile(); renderProfile();
+
+// ─────────────── TRÄNARLÄGE ───────────────
+const coachState = {
+  riders: [],            // {id, name, earpieceId, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[], finished:false, nextTotalCalloutIndex:0, lastAnnouncedRound:null}
+  session: false,
+  sessionStart: null,
+  trackName: '',
+  sessionName: '',
+  timer: null,
+  // Pass-klocka
+  lengthMin: 20,
+  extraLaps: 2,
+  clockStart: null,      // ms när första föraren passerade
+  timeUp: false,         // när minutdelen är slut
+  leaderId: null,        // den som låg först när tiden gick ut
+  broadcastRound: null,  // senaste rundan ledaren ropat ut (extraLaps..0)
+  frozen: false,         // alla i mål – allt fryst tills coachen avslutar
+  freezeTime: null
+};
+function loadCoachRiders() {
+  try { coachState.riders=(JSON.parse(localStorage.getItem('mc_coach_riders')||'[]')).map(r=>({...r, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[]})); }
+  catch(e){ coachState.riders=[]; }
+}
+function saveCoachRiders() {
+  const slim=coachState.riders.map(r=>({id:r.id, name:r.name, earpieceId:r.earpieceId}));
+  try { localStorage.setItem('mc_coach_riders', JSON.stringify(slim)); } catch(e){}
+}
+let _riderFormEditId=null, _qrScanner=null;
+function openRiderForm(editId) {
+  if(!editId && coachState.riders.length>=10) { showToast('Max 10 förare'); return; }
+  _riderFormEditId=editId||null;
+  const r=editId?coachState.riders.find(x=>x.id===editId):null;
+  document.getElementById('riderFormTitle').textContent=r?'Redigera förare':'Lägg till förare';
+  document.getElementById('rfName').value=r?r.name:'';
+  document.getElementById('rfEarpiece').value=r?r.earpieceId:'';
+  document.getElementById('riderFormBackdrop').style.display='flex';
+  setTimeout(()=>document.getElementById('rfName').focus(),50);
+}
+function closeRiderForm() {
+  stopQrScan();
+  document.getElementById('riderFormBackdrop').style.display='none';
+  _riderFormEditId=null;
+}
+function saveRiderForm() {
+  const name=document.getElementById('rfName').value.trim();
+  const earpiece=document.getElementById('rfEarpiece').value.trim();
+  if(!earpiece) { showToast('Hörsnäckans ID krävs'); return; }
+  const finalName=name||earpiece;
+  if(_riderFormEditId) {
+    const r=coachState.riders.find(x=>x.id===_riderFormEditId);
+    if(r) { r.name=finalName; r.earpieceId=earpiece; }
+  } else {
+    coachState.riders.push({id:'r'+Date.now(), name:finalName, earpieceId:earpiece, lapTimes:[], lapStart:null, bestLap:null, sessionStart:null, waiting:true, splits:[], target:''});
+  }
+  saveCoachRiders(); closeRiderForm(); renderCoachView();
+  showToast('✓ Sparat');
+}
+function startQrScan() {
+  if(typeof Html5Qrcode==='undefined') { showToast('QR-bibliotek laddar – försök igen om en sekund'); return; }
+  document.getElementById('qrScannerWrap').style.display='block';
+  if(_qrScanner) return;
+  _qrScanner=new Html5Qrcode('qrScanner');
+  _qrScanner.start({facingMode:'environment'},{fps:10, qrbox:{width:220,height:220}},
+    text=>{ document.getElementById('rfEarpiece').value=text.trim(); stopQrScan(); showToast('✓ ID inläst: '+text.trim()); },
+    ()=>{}
+  ).catch(err=>{ showToast('Kameran nekades'); _qrScanner=null; document.getElementById('qrScannerWrap').style.display='none'; });
+}
+function stopQrScan() {
+  document.getElementById('qrScannerWrap').style.display='none';
+  if(_qrScanner) { _qrScanner.stop().then(()=>_qrScanner.clear()).catch(()=>{}).finally(()=>{ _qrScanner=null; }); }
+}
+function deleteRider(id) {
+  if(!confirm('Ta bort föraren?')) return;
+  coachState.riders=coachState.riders.filter(r=>r.id!==id);
+  saveCoachRiders(); renderCoachView();
+}
+function renameRider(id) { openRiderForm(id); }
+function setRiderTarget(id, val) {
+  const r=coachState.riders.find(x=>x.id===id);
+  if(!r) return;
+  r.target=val;
+  saveCoachRiders();
+}
+function toggleCoachSession() {
+  if(coachState.session) return stopCoachSession();
+  if(!coachState.riders.length) { showToast('Lägg till minst en förare'); return; }
+  coachState.session=true;
+  coachState.sessionStart=Date.now();
+  coachState.trackName=document.getElementById('coachTrackName').value.trim();
+  coachState.sessionName=document.getElementById('coachSessionName').value.trim();
+  coachState.lengthMin=Math.max(1,parseInt(document.getElementById('coachLengthMin').value)||20);
+  coachState.extraLaps=Math.max(0,parseInt(document.getElementById('coachExtraLaps').value)||0);
+  coachState.clockStart=null; coachState.timeUp=false;
+  coachState.leaderId=null; coachState.broadcastRound=null; coachState.frozen=false; coachState.freezeTime=null;
+  coachState.riders.forEach(r=>{
+    r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; r.nextTotalCalloutIndex=0;
+    r.finished=false; r.lastAnnouncedRound=null;
+  });
+  if(!coachState.timer) coachState.timer=setInterval(updateCoachTimers, 200);
+  const cfgTop=document.getElementById('coachConfigTop'); if(cfgTop) cfgTop.style.display='none';
+  renderCoachView();
+  showToast(`🏁 Tränarpass igång – ${coachState.lengthMin} min + ${coachState.extraLaps} varv`);
+  if(state.lockEnabled) setTimeout(lockScreen, 350);
+  if(typeof updateRelockBtn==='function') updateRelockBtn();
+}
+function stopCoachSession() {
+  coachState.session=false;
+  if(state.locked) unlockScreen();
+  if(typeof updateRelockBtn==='function') updateRelockBtn();
+  clearInterval(coachState.timer); coachState.timer=null;
+  const cfgTop=document.getElementById('coachConfigTop'); if(cfgTop) cfgTop.style.display='';
+  saveCoachSessionToHistory();
+  coachState.riders.forEach(r=>{ r.lapTimes=[]; r.bestLap=null; r.lapStart=null; r.sessionStart=null; r.waiting=true; r.splits=[]; r.finished=false; r.nextTotalCalloutIndex=0; r.lastAnnouncedRound=null; });
+  coachState.clockStart=null; coachState.timeUp=false; coachState.leaderId=null; coachState.broadcastRound=null; coachState.frozen=false; coachState.freezeTime=null;
+  renderCoachView();
+  showToast('Session sparad');
+}
+function saveCoachSessionToHistory() {
+  const ridersWithLaps=coachState.riders.filter(r=>r.lapTimes.length>0);
+  if(!ridersWithLaps.length) return;
+  const all=loadHistory();
+  const now=Date.now();
+  const d=new Date(now);
+  const dateStr=d.toLocaleDateString('sv-SE');
+  const timeStr=d.toTimeString().substring(0,5);
+  const coachTgtRaw=document.getElementById('cv-targetLap')?.value||'';
+  const cmp=document.getElementById('cv-comparisonMode')?.value||'previous';
+  const splitCmp=document.getElementById('cv-splitCmp')?.value||'previous';
+  ridersWithLaps.forEach(r=>{
+    const laps=r.lapTimes.slice();
+    const best=Math.min(...laps);
+    const totalMs=laps.reduce((a,b)=>a+b,0);
+    const dayNumber=all.filter(s=>s.dateStr===dateStr).length+1;
+    const target = (cmp==='fixed') ? parseTargetLap(r.target||coachTgtRaw) : null;
+    all.push({
+      id:'cs'+now+'_'+r.id, ts:now, dateStr, timeStr,
+      track: coachState.trackName||'Okänd bana',
+      sessionName: (coachState.sessionName?coachState.sessionName+' · ':'')+r.name+' ('+r.earpieceId+')',
+      dayNumber, laps, lapSplits:[], splitCount:0,
+      best, avg:Math.round(totalMs/laps.length), totalMs,
+      snapshot:null, bikeName:null, runMs:null,
+      coachMode:true, riderName:r.name, earpieceId:r.earpieceId, target, cmp, splitCmp
+    });
+  });
+  try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
+}
+function parseTargetLap(str) {
+  if(!str) return null;
+  str=String(str).trim().replace(',','.');
+  if(!str) return null;
+  let m;
+  if((m=str.match(/^(\d+):(\d+(?:\.\d+)?)$/))) return (parseInt(m[1],10)*60+parseFloat(m[2]))*1000;
+  if((m=str.match(/^(\d+(?:\.\d+)?)$/))) return parseFloat(m[1])*1000;
+  return null;
+}
+function getCoachVoiceCfg() {
+  return {
+    laptime:document.getElementById('cv-laptime')?.checked!==false,
+    delta:document.getElementById('cv-delta')?.checked!==false,
+    cmp:document.getElementById('cv-comparisonMode')?.value||'previous',
+    target:parseTargetLap(document.getElementById('cv-targetLap')?.value||''),
+    total:parseTotalCalloutMinutes(document.getElementById('cv-totalCallout')?.value||'')
+  };
+}
+function riderManualLap(id) {
+  if(!coachState.session) { showToast('Starta sessionen först'); return; }
+  if(coachState.frozen) { showToast('Passet är klart – tryck Avsluta'); return; }
+  const r=coachState.riders.find(x=>x.id===id); if(!r) return;
+  if(r.finished) { showToast(r.name+' är i mål'); return; }
+  const cfg=getCoachVoiceCfg();
+  const now=Date.now();
+  // Första passering = "START"
+  if(r.waiting) {
+    r.waiting=false; r.sessionStart=now; r.lapStart=now; r.nextTotalCalloutIndex=0;
+    if(!coachState.clockStart) coachState.clockStart=now;
+    speak('START');
+    renderCoachView();
+    return;
+  }
+  if(!r.lapStart) return;
+  const lapMs=now-r.lapStart;
+  if(lapMs<3000) { showToast('För snabbt – minst 3s'); return; }
+  const lapNum=r.lapTimes.length+1;
+  const prevLap=r.lapTimes.length?r.lapTimes[r.lapTimes.length-1]:null;
+  const prevBest=r.bestLap;
+  const isPB=!r.bestLap||lapMs<r.bestLap;
+  if(isPB) r.bestLap=lapMs;
+  r.lapTimes.push(lapMs);
+  r.lapStart=now;
+
+  // Bygg röst-meddelandet (inga namn i tränarläget – varje förare hör bara sin egen info)
+  const {m,s}=msToSpeechParts(lapMs);
+  const lapPart = m>0?`${m} ${s}.`:`${s}.`;
+  let deltaPart=null;
+  if(cfg.delta) {
+    const riderTgt=parseTargetLap(r.target||'');
+    const useTgt = (cfg.cmp==='fixed') ? (riderTgt!==null?riderTgt:cfg.target) : null;
+    if(useTgt!==null) deltaPart=diffSpeech(lapMs-useTgt);
+    else if(cfg.cmp==='best' && prevBest!==null) deltaPart=diffSpeech(lapMs-prevBest);
+    else if(lapNum>1 && prevLap!==null) deltaPart=diffSpeech(lapMs-prevLap);
+  }
+
+  // Extra-varv-kaskad: ledaren leder, övriga matchar på sin nästa passering
+  let roundMsg=null, isFinishLap=false;
+  if(coachState.timeUp) {
+    let nextRound=null;
+    if(r.id===coachState.leaderId) {
+      nextRound=(coachState.broadcastRound===null)?coachState.extraLaps:Math.max(0,coachState.broadcastRound-1);
+      coachState.broadcastRound=nextRound;
+      r.lastAnnouncedRound=nextRound;
+    } else if(coachState.broadcastRound!==null && (r.lastAnnouncedRound==null || r.lastAnnouncedRound>coachState.broadcastRound)) {
+      nextRound=coachState.broadcastRound;
+      r.lastAnnouncedRound=nextRound;
+    }
+    if(nextRound!==null) {
+      if(nextRound===0) { r.finished=true; isFinishLap=true; }
+      else roundMsg=`${nextRound} varv kvar.`;
+    }
+  }
+
+  const parts=[];
+  if(isFinishLap) {
+    // Målgång: MÅLGÅNG → varvtid → +/− → total körtid från första passering
+    parts.push('MÅLGÅNG!');
+    if(cfg.laptime) parts.push(lapPart);
+    if(deltaPart) parts.push(deltaPart);
+    if(r.sessionStart) {
+      const totalSec=Math.round((Date.now()-r.sessionStart)/1000);
+      const tm=Math.floor(totalSec/60), ts=totalSec%60;
+      const totalStr = tm>0 ? (ts>0?`${tm} minuter ${ts} sekunder`:`${tm} minuter`) : `${ts} sekunder`;
+      parts.push(`Total körtid ${totalStr}.`);
+    }
+  } else {
+    // Normal ordning: varvtid → +/− → (varv kvar | total-callout)
+    if(cfg.laptime) parts.push(lapPart);
+    if(deltaPart) parts.push(deltaPart);
+    if(roundMsg) {
+      parts.push(roundMsg);
+    } else if(!coachState.timeUp && r.sessionStart && cfg.total.length) {
+      const elapsedMin=(Date.now()-r.sessionStart)/60000;
+      let advanced=false;
+      while(r.nextTotalCalloutIndex<cfg.total.length && elapsedMin>=cfg.total[r.nextTotalCalloutIndex]) {
+        r.nextTotalCalloutIndex++; advanced=true;
+      }
+      if(advanced) parts.push(`Totaltid ${formatMinutesPhrase(Math.round(elapsedMin))}.`);
+    }
+  }
+
+  if(parts.length) speakSequence(parts,700);
+  renderCoachView();
+
+  // Frys (men spara INTE) när alla aktiva är i mål – ingen röst går ut, bara vyn fryser
+  if(coachState.timeUp) {
+    const active=coachState.riders.filter(x=>!x.waiting);
+    if(active.length && active.every(x=>x.finished)) {
+      coachState.frozen=true;
+      coachState.freezeTime=Date.now();
+      renderCoachView();
+    }
+  }
+}
+function updateCoachTimers() {
+  if(!coachState.session) return;
+  if(coachState.frozen) return; // allt fryst – ingen update tills coachen avslutar
+  coachState.riders.forEach(r=>{
+    const el=document.getElementById('riderTimer-'+r.id);
+    if(!el) return;
+    if(r.finished) { el.textContent='i mål ✓'; return; }
+    if(r.waiting) { el.textContent='väntar'; return; }
+    if(r.lapStart) el.textContent=msToDisplay(Date.now()-r.lapStart);
+  });
+  updateCoachClock();
+}
+function updateCoachClock() {
+  const clockEl=document.getElementById('coachClock');
+  const labelEl=document.getElementById('coachClockLabel');
+  const subEl=document.getElementById('coachClockSub');
+  if(!clockEl) return;
+  if(!coachState.session) {
+    clockEl.textContent='--:--';
+    labelEl.textContent='PASS-KLOCKA';
+    subEl.textContent='Startar när första föraren passerar';
+    return;
+  }
+  if(!coachState.clockStart) {
+    const min=coachState.lengthMin, ex=coachState.extraLaps;
+    clockEl.textContent=String(min).padStart(2,'0')+':00';
+    labelEl.textContent='VÄNTAR PÅ START';
+    subEl.textContent=`Pass: ${min} min + ${ex} varv`;
+    return;
+  }
+  if(coachState.frozen) {
+    clockEl.textContent='KLART';
+    labelEl.textContent='PASSET ÄR SLUT';
+    subEl.textContent='Tryck "Avsluta tränarsession" för att spara';
+    return;
+  }
+  const elapsed=Date.now()-coachState.clockStart;
+  const totalMs=coachState.lengthMin*60000;
+  if(!coachState.timeUp && elapsed>=totalMs) {
+    coachState.timeUp=true;
+    // Identifiera ledaren = flest fullbordade varv just nu
+    const active=coachState.riders.filter(x=>!x.waiting && !x.finished);
+    if(active.length) {
+      let leader=active[0];
+      for(const r of active) if(r.lapTimes.length>leader.lapTimes.length) leader=r;
+      coachState.leaderId=leader.id;
+    }
+    speak('Tiden är ute');
+  }
+  if(!coachState.timeUp) {
+    const left=Math.max(0,totalMs-elapsed);
+    const m=Math.floor(left/60000), s=Math.floor((left%60000)/1000);
+    clockEl.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+    labelEl.textContent='TID KVAR';
+    subEl.textContent=`Sedan +${coachState.extraLaps}v`;
+  } else {
+    const active=coachState.riders.filter(r=>!r.waiting);
+    const lbl=coachState.broadcastRound==null?`+${coachState.extraLaps}v`
+            :coachState.broadcastRound===0?'MÅLGÅNG':`${coachState.broadcastRound} varv kvar`;
+    clockEl.textContent=lbl;
+    labelEl.textContent='SISTA VARVEN';
+    const breakdown=active.map(r=>{
+      if(r.finished) return `${r.name}: ✓`;
+      if(r.lastAnnouncedRound==null) return `${r.name}: –`;
+      return `${r.name}: ${r.lastAnnouncedRound}`;
+    }).join(' · ');
+    subEl.textContent=breakdown||'–';
+  }
+}
+function renderCoachView() {
+  const list=document.getElementById('coachRidersList');
+  const cnt=document.getElementById('coachRiderCount');
+  const btn=document.getElementById('coachMainBtn');
+  if(cnt) cnt.textContent=`${coachState.riders.length} / 10`;
+  if(btn) {
+    btn.textContent=coachState.session?'Avsluta tränarsession':'Starta tränarsession';
+    btn.className='btn '+(coachState.session?'btn-stop':'btn-start');
+  }
+  if(!list) return;
+  if(!coachState.riders.length) { list.innerHTML='<div class="empty-state">Inga förare tillagda – tryck "Lägg till förare"</div>'; return; }
+  const coachCmp=document.getElementById('cv-comparisonMode')?.value||'previous';
+  const coachTgt=parseTargetLap(document.getElementById('cv-targetLap')?.value||'');
+  list.innerHTML=coachState.riders.map(r=>{
+    const laps=r.lapTimes;
+    const best=r.bestLap;
+    const last=laps.length?laps[laps.length-1]:null;
+    const avg=laps.length?Math.round(laps.reduce((a,b)=>a+b,0)/laps.length):null;
+    const status=!coachState.session?'inaktiv':r.waiting?'väntar på start':'kör';
+    const statusColor=!coachState.session?'#9ca3af':r.waiting?'#f59e0b':'#16a34a';
+    const lapBtnLabel=!coachState.session?'–':r.waiting?'▶ Första passering':'⏱ Varv';
+    return `<div style="border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface-2);margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+        <div>
+          <div style="font-weight:700;font-size:16px">${escapeHtml(r.name)}</div>
+          <div style="font-size:11px;color:var(--text-2);font-family:var(--mono)">🎧 ${escapeHtml(r.earpieceId)} · <span style="color:${statusColor}">●</span> ${status}</div>
+        </div>
+        <div style="display:flex;gap:4px">
+          <button class="map-btn map-btn-secondary" style="padding:4px 8px;font-size:11px" onclick="renameRider('${r.id}')">✎</button>
+          <button class="text-btn-danger" style="padding:4px 8px;font-size:11px" onclick="deleteRider('${r.id}')">✕</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px">
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center">
+          <div style="font-size:9px;color:var(--text-2);text-transform:uppercase">Aktuellt</div>
+          <div style="font-family:var(--mono);font-size:14px;font-weight:700" id="riderTimer-${r.id}">${r.waiting||!r.lapStart?'—':msToDisplay(Date.now()-r.lapStart)}</div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center">
+          <div style="font-size:9px;color:var(--text-2);text-transform:uppercase">Varv</div>
+          <div style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--red)">${laps.length}</div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center">
+          <div style="font-size:9px;color:var(--text-2);text-transform:uppercase">Bästa</div>
+          <div style="font-family:var(--mono);font-size:14px;font-weight:700;color:#16a34a">${best?msToDisplay(best):'—'}</div>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px;text-align:center">
+          <div style="font-size:9px;color:var(--text-2);text-transform:uppercase">Senast</div>
+          <div style="font-family:var(--mono);font-size:14px;font-weight:700">${last?msToDisplay(last):'—'}</div>
+        </div>
+      </div>
+      <button class="btn ${coachState.session?(r.waiting?'btn-start':'btn-secondary'):'btn-secondary'}" style="width:100%;padding:10px;font-size:13px" ${coachState.session?'':'disabled'} onclick="riderManualLap('${r.id}')">${lapBtnLabel}</button>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--text-2)">
+        <span style="white-space:nowrap">Måltid:</span>
+        <input type="text" value="${escapeHtml(r.target||'')}" placeholder="t.ex. 1:23.4" oninput="setRiderTarget('${r.id}',this.value)" style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-family:var(--mono);font-size:12px;color:var(--text)">
+      </div>
+      ${laps.length?`<details style="margin-top:8px" open><summary style="font-size:12px;color:var(--text-2);cursor:pointer">Varvtider (${laps.length})</summary>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px">
+          ${laps.map((t,i)=>{
+            const isBest=t===best && laps.length>1;
+            const riderTgt=parseTargetLap(r.target||'');
+            let ref=null;
+            if(coachCmp==='fixed') ref = riderTgt!==null ? riderTgt : coachTgt;
+            else if(coachCmp==='best') ref = best;
+            else if(i>0) ref = laps[i-1];
+            const dl = ref!==null ? t-ref : null;
+            let bg='var(--surface)', bd='var(--border)';
+            if(isBest) { bg='rgba(22,163,74,0.25)'; bd='#16a34a'; }
+            else if(dl!==null && dl<0) { bg='rgba(22,163,74,0.18)'; bd='rgba(22,163,74,0.55)'; }
+            else if(dl!==null && dl>0) { bg='rgba(220,38,38,0.15)'; bd='rgba(220,38,38,0.55)'; }
+            return `<div style="background:${bg};border:1px solid ${bd};border-radius:6px;padding:4px;text-align:center;font-family:var(--mono);font-size:11px"><div style="font-size:9px;color:var(--text-2)">#${i+1}</div>${msToDisplay(t)}</div>`;
+          }).join('')}
+        </div></details>`:''}
+    </div>`;
+  }).join('');
+}
+loadCoachRiders();
+
+async function requestWakeLock() {
+  if('wakeLock' in navigator) try { window._wakeLock=await navigator.wakeLock.request('screen'); } catch(e){}
+}
+requestWakeLock();
+document.addEventListener('touchstart', function autoGPS() {
+  if(!state.gpsStarted) initGPS();
+  document.removeEventListener('touchstart', autoGPS);
+},{once:true});
+document.addEventListener('touchstart', function unlock() {
+  const u=new SpeechSynthesisUtterance('');
+  window.speechSynthesis.speak(u);
+  document.removeEventListener('touchstart', unlock);
+},{once:true});
+
+// ─────────────── SKÄRMLÅS ───────────────
+state.lockEnabled = false;
+state.locked = false;
+try { state.lockEnabled = localStorage.getItem('mc_lock_enabled')==='1'; } catch(e){}
+function setLockEnabled(v) {
+  state.lockEnabled = !!v;
+  try { localStorage.setItem('mc_lock_enabled', v?'1':'0'); } catch(e){}
+  if(typeof updateRelockBtn==='function') updateRelockBtn();
+}
+function lockScreen() {
+  if(state.locked) return;
+  state.locked = true;
+  const pill=document.getElementById('lockPill');
+  const knob=document.getElementById('lockPillKnob');
+  if(pill) pill.style.display='block';
+  if(knob) knob.style.transform='translateX(0)';
+  document.body.classList.add('screen-locked');
+  updateRelockBtn();
+}
+function unlockScreen() {
+  state.locked = false;
+  const pill=document.getElementById('lockPill');
+  if(pill) pill.style.display='none';
+  document.body.classList.remove('screen-locked');
+  updateRelockBtn();
+}
+function updateRelockBtn() {
+  const btn=document.getElementById('relockBtn'); if(!btn) return;
+  const active = (state.session || (typeof coachState!=='undefined' && coachState.session));
+  btn.style.display = (state.lockEnabled && active && !state.locked) ? 'flex' : 'none';
+  btn.style.alignItems='center'; btn.style.justifyContent='center';
+}
+// Globalt block av interaktion när låst – tillåter scroll
+function _isPillTarget(t){ return t && t.closest && t.closest('#lockPill'); }
+['click','dblclick','contextmenu','pointerdown','mousedown','mouseup','focusin','submit','change','input','keydown'].forEach(evt=>{
+  document.addEventListener(evt, e=>{
+    if(!state.locked) return;
+    if(_isPillTarget(e.target)) return;
+    e.preventDefault && e.preventDefault();
+    e.stopPropagation && e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+  }, true);
+});
+// Låt touchmove (=scroll) gå igenom; blockera bara taps
+let _lockTouch = null;
+document.addEventListener('touchstart', e=>{
+  if(!state.locked) return;
+  if(_isPillTarget(e.target)) return;
+  const t=e.touches[0];
+  _lockTouch = { x:t.clientX, y:t.clientY, moved:false };
+}, true);
+document.addEventListener('touchmove', e=>{
+  if(!state.locked || !_lockTouch) return;
+  if(_isPillTarget(e.target)) return;
+  const t=e.touches[0];
+  if(Math.abs(t.clientX-_lockTouch.x)>5 || Math.abs(t.clientY-_lockTouch.y)>5) _lockTouch.moved=true;
+}, true);
+document.addEventListener('touchend', e=>{
+  if(!state.locked) { _lockTouch=null; return; }
+  if(_isPillTarget(e.target)) { _lockTouch=null; return; }
+  if(_lockTouch && !_lockTouch.moved) {
+    e.preventDefault && e.preventDefault();
+    e.stopPropagation && e.stopPropagation();
+    if(e.stopImmediatePropagation) e.stopImmediatePropagation();
+  }
+  _lockTouch=null;
+}, true);
+// Dra låsknappen uppåt (halva skärmen) för att låsa upp
+(function(){
+  let dragging=false, startY=0, dy=0, MAX=400;
+  function onStart(e) {
+    const knob=document.getElementById('lockPillKnob');
+    if(!knob || !state.locked) return;
+    const tgt=e.target.closest('#lockPill'); if(!tgt) return;
+    dragging=true;
+    MAX = Math.max(200, Math.round(window.innerHeight * 0.5));
+    const p=e.touches?e.touches[0]:e;
+    startY=p.clientY; dy=0;
+    knob.style.transition='none';
+    const trail=document.getElementById('lockPillTrail');
+    if(trail) trail.style.transition='none';
+  }
+  function onMove(e) {
+    if(!dragging) return;
+    const p=e.touches?e.touches[0]:e;
+    dy = Math.min(0, Math.max(-MAX, p.clientY-startY));
+    const knob=document.getElementById('lockPillKnob');
+    if(knob) knob.style.transform=`translateY(${dy}px)`;
+    const hint=document.getElementById('lockPillHint');
+    if(hint) hint.style.opacity = String(1 - Math.abs(dy)/MAX);
+    const trail=document.getElementById('lockPillTrail');
+    if(trail) trail.style.height = Math.abs(dy) + 'px';
+    e.preventDefault && e.preventDefault();
+  }
+  function onEnd() {
+    if(!dragging) return;
+    dragging=false;
+    const knob=document.getElementById('lockPillKnob');
+    const hint=document.getElementById('lockPillHint');
+    const trail=document.getElementById('lockPillTrail');
+    if(knob) knob.style.transition='transform 0.18s';
+    if(trail) trail.style.transition='height 0.18s';
+    if(Math.abs(dy) >= MAX) {
+      unlockScreen();
+      if(hint) hint.style.opacity='1';
+      if(trail) trail.style.height='0';
+    } else {
+      if(knob) knob.style.transform='translateY(0)';
+      if(hint) hint.style.opacity='1';
+      if(trail) trail.style.height='0';
+    }
+    dy=0;
+  }
+  document.addEventListener('touchstart', onStart, {passive:true, capture:true});
+  document.addEventListener('touchmove', onMove, {passive:false, capture:true});
+  document.addEventListener('touchend', onEnd, true);
+  document.addEventListener('mousedown', onStart, true);
+  document.addEventListener('mousemove', onMove, true);
+  document.addEventListener('mouseup', onEnd, true);
+})();
+// Synkronisera toggle-checkbox vid sidladdning
+setTimeout(()=>{ const cb=document.getElementById('lockEnabledToggle'); if(cb) cb.checked=state.lockEnabled; }, 30);
+
+// ─────────────── I18N (sv ↔ en) ───────────────
+function t(s){ return state.lang==='en' && I18N_EN[s] ? I18N_EN[s] : s; }
+const I18N_EN = {
+  // Profile / bikes (dynamic via t())
+  'Ta bort':'Remove','Byt namn':'Rename','Timmar:':'Hours:','Timmar':'Hours','Olja':'Oil','Filter':'Filter','Servicebok':'Service log','Stäng':'Close',
+  'Inga motorcyklar tillagda':'No motorcycles added','Inga noteringar ännu':'No entries yet',
+  'Nästa oljebyte vid':'Next oil change at','Nästa oljefilter vid':'Next oil filter at',
+  'Oljebyte':'Oil change','Oljefilter':'Oil filter','Övrigt':'Other','Oljefilterbyte':'Oil filter change','Notering':'Note','vid':'at',
+  'Ny hoj (första oljebyte vid 5h)':'New bike (first oil change at 5h)','Oljebyte intervall (h)':'Oil change interval (h)','Logg':'Log',
+  'om':'in','NU':'NOW','över':'overdue','snart':'soon',
+  'Ditt namn':'Your name',
+  // Tabs
+  'Session':'Session','Karta':'Map','Tränare':'Coach','Historik':'History','Profil':'Profile','Inställn.':'Profile',
+  // Settings labels
+  'Tema':'Theme','Ljus':'Light','Mörk':'Dark','Racing':'Racing',
+  'Språk':'Language','Svenska':'Swedish','English':'English',
+  'Namn':'Name','Nummer på crossen':'Bike number','Motorcyklar':'Motorcycles','+ Lägg till motorcykel':'+ Add motorcycle',
+  'TA BORT':'REMOVE','BYT NAMN':'RENAME','Timmar:':'Hours:','SERVICEBOK':'SERVICE LOG',
+  'Nästa oljebyte vid':'Next oil change at','Nästa oljefilter vid':'Next oil filter at',
+  '+ OLJEBYTE':'+ OIL CHANGE','+ OLJEFILTER':'+ OIL FILTER','+ ÖVRIGT':'+ OTHER',
+  // Session view
+  'Aktuellt varv':'Current lap','— vs bästa':'— vs best','Varv':'Laps','Bästa':'Best','Total':'Total',
+  'Starta session':'Start session','Avsluta session':'End session','Manuellt varv':'Manual lap',
+  'Varvtider':'Lap times','Starta en session för att börja mäta':'Start a session to begin timing',
+  'Sessionsnamn':'Session name','Motorcykel':'Motorcycle','Bana':'Track','Ingen bana laddad':'No track loaded',
+  '⚙ SESSIONS-INSTÄLLNINGAR':'⚙ SESSION SETTINGS','⚙ TRÄNAR-INSTÄLLNINGAR':'⚙ COACH SETTINGS','⚙ RÖST & LINJE':'⚙ VOICE & LINE',
+  'döljs vid sessionsstart':'hidden when session starts',
+  'Ange pass (körtid + extra varv)':'Set session (run time + extra laps)',
+  'Pass-längd (minuter)':'Session length (minutes)','+ ANTAL VARV (+2V)':'+ EXTRA LAPS (+2L)',
+  '🎧 Röstcoach':'🎧 Voice coach','🎧 Röstcoach (per förare)':'🎧 Voice coach (per rider)','justera ▾':'adjust ▾',
+  'Varvtid':'Lap time','Säg tid vid varje passering':'Say time at each crossing',
+  'Jämförelse':'Comparison','Läs upp en diff efter varvtiden':'Read a diff after the lap time',
+  'Jämför varv mot':'Compare lap against','Föregående varv':'Previous lap','Snabbaste varv':'Fastest lap','Fast måltid':'Fixed target time','Fast måltid (per förare)':'Fixed target time (per rider)',
+  'Måltid (används vid Fast måltid – t.ex. 1:23.4 eller 83.4)':'Target time (used with Fixed target – e.g. 1:23.4 or 83.4)',
+  'Standard-måltid (används om föraren saknar egen)':'Default target (used if rider has none)',
+  'Jämför mellantider mot':'Compare splits against','Föregående varvs samma mellantid':'Same split on previous lap','Snabbaste mellantid':'Fastest split',
+  'Nytt personbästa':'New personal best','Fira när du slår rekordet':'Celebrate when you set a record',
+  'Säg total körtid efter minuter':'Say total time after minutes',
+  // Map view
+  'Kalibrera GPS först. Rita sedan en':'Calibrate GPS first. Then draw a','röd startlinje':'red start line','och upp till':'and up to','tre mellantider':'three splits','mellantider.':'splits.',
+  'Startlinje':'Start line','+ Mellantid':'+ Split','📡 Centrera':'📡 Center','✕ Rensa allt':'✕ Clear all','💾 Spara bana':'💾 Save track','📂 Ladda bana…':'📂 Load track…',
+  '🏁 Välj cross-bana…':'🏁 Choose cross track…','🌲 Välj enduro-bana…':'🌲 Choose enduro track…',
+  '📂 Inga sparade cross-banor':'📂 No saved cross tracks','📂 Inga sparade enduro-banor':'📂 No saved enduro tracks',
+  '✓ KLAR':'✓ DONE','CROSS':'CROSS','ENDURO':'ENDURO',
+  // Coach
+  'PASS-KLOCKA':'SESSION CLOCK','Startar när första föraren passerar':'Starts when first rider crosses',
+  'Starta tränarsession':'Start coach session','Avsluta tränarsession':'End coach session','+ Lägg till förare':'+ Add rider',
+  'Använder samma startlinje som Karta-fliken':'Uses the same start line as the Map tab',
+  'Förare':'Riders','Inga förare tillagda – tryck "Lägg till förare"':'No riders added – tap "Add rider"',
+  // History
+  'SESSION':'SESSION','TRÄNARE':'COACH','Rensa historik':'Clear history','Inga sparade sessioner ännu':'No saved sessions yet',
+  'VARV':'LAPS','BÄSTA':'BEST','TOTAL':'TOTAL','öppna ▾':'open ▾','✕ Radera':'✕ Delete','RADERA ✕':'DELETE ✕',
+  // Misc
+  'Ingen startlinje – gå till':'No start line – go to'
+};
+const _origText = new WeakMap();
+function _i18nSkip(el){ return !el || (el.closest && el.closest('[data-no-i18n]')) || ['SCRIPT','STYLE','TEXTAREA'].includes(el.tagName); }
+function _walkI18n(root, lang) {
+  if(!root) return;
+  const isEN = lang==='en';
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+  let node = root.nodeType===1 ? w.currentNode : null;
+  do {
+    node = w.nextNode();
+    if(!node) break;
+    if(node.nodeType===3) {
+      const parent=node.parentElement;
+      if(_i18nSkip(parent)) continue;
+      const orig = _origText.has(node) ? _origText.get(node) : node.nodeValue;
+      const trimmed = orig.trim();
+      if(!trimmed) continue;
+      if(!_origText.has(node)) _origText.set(node, orig);
+      const tr = isEN ? I18N_EN[trimmed] : null;
+      if(tr) {
+        const lead=orig.match(/^\s*/)[0], trail=orig.match(/\s*$/)[0];
+        node.nodeValue = lead+tr+trail;
+      } else {
+        node.nodeValue = orig;
+      }
+    } else if(node.nodeType===1) {
+      if(_i18nSkip(node)) continue;
+      const tag=node.tagName;
+      if((tag==='INPUT'||tag==='TEXTAREA') && node.placeholder) {
+        const o = node.dataset.i18nPh || node.placeholder;
+        node.dataset.i18nPh = o;
+        node.placeholder = isEN && I18N_EN[o] ? I18N_EN[o] : o;
+      }
+      if(node.title) {
+        const o = node.dataset.i18nTitle || node.title;
+        node.dataset.i18nTitle = o;
+        node.title = isEN && I18N_EN[o] ? I18N_EN[o] : o;
+      }
+    }
+  } while(node);
+}
+function setLanguage(lang) {
+  state.lang = lang;
+  try { localStorage.setItem('mc_lang', lang); } catch(e){}
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-lang-opt]').forEach(b=>b.classList.toggle('active', b.dataset.langOpt===lang));
+  _walkI18n(document.body, lang);
+  try { renderBikesList && renderBikesList(); } catch(e){}
+  try { renderLapList && renderLapList(); } catch(e){}
+  try { renderHistoryList && renderHistoryList(); } catch(e){}
+  try { renderRiders && renderRiders(); } catch(e){}
+  try { renderTrackPresets && renderTrackPresets(); } catch(e){}
+}
+const _i18nObs = new MutationObserver(muts=>{
+  if(state.lang==='sv') return;
+  for(const m of muts) {
+    m.addedNodes.forEach(n=>{
+      if(n.nodeType===1) _walkI18n(n, state.lang);
+      else if(n.nodeType===3 && n.parentElement && !_i18nSkip(n.parentElement)) {
+        const orig = _origText.has(n) ? _origText.get(n) : n.nodeValue;
+        const trimmed = orig.trim();
+        if(!trimmed) return;
+        if(!_origText.has(n)) _origText.set(n, orig);
+        const tr = I18N_EN[trimmed];
+        if(tr) { const lead=orig.match(/^\s*/)[0], trail=orig.match(/\s*$/)[0]; n.nodeValue = lead+tr+trail; }
+      }
+    });
+  }
+});
+_i18nObs.observe(document.body,{childList:true,subtree:true});
+setTimeout(()=>{ let l='sv'; try { l=localStorage.getItem('mc_lang')||'sv'; } catch(e){} setLanguage(l); }, 30);
+
+// Swipe-to-delete på historik-kort
+(function(){
+  let row=null, card=null, startX=0, startY=0, dx=0, locked=false, axis=null;
+  const THRESHOLD=110;
+  function onStart(e) {
+    const t=e.target.closest('.swipe-row'); if(!t) return;
+    row=t; card=t.querySelector('.history-card'); if(!card) { row=null; return; }
+    const p=e.touches?e.touches[0]:e;
+    startX=p.clientX; startY=p.clientY; dx=0; axis=null; locked=false;
+  }
+  function onMove(e) {
+    if(!row||!card) return;
+    const p=e.touches?e.touches[0]:e;
+    const ddx=p.clientX-startX, ddy=p.clientY-startY;
+    if(axis===null) {
+      if(Math.abs(ddx)<6 && Math.abs(ddy)<6) return;
+      axis = Math.abs(ddx)>Math.abs(ddy) ? 'x' : 'y';
+      if(axis==='x') { row.classList.add('swiping'); locked=true; }
+      else { row=null; return; }
+    }
+    if(axis!=='x') return;
+    dx=Math.min(0, ddx);
+    if(dx<-20) e.preventDefault && e.preventDefault();
+    card.style.transform=`translateX(${Math.max(dx,-260)}px)`;
+  }
+  function onEnd() {
+    if(!row||!card) return;
+    row.classList.remove('swiping');
+    const id=row.getAttribute('data-id');
+    if(dx<-THRESHOLD && id) {
+      card.style.transform='translateX(-110%)';
+      setTimeout(()=>deleteHistoryEntry(id), 180);
+    } else {
+      card.style.transform='';
+    }
+    row=null; card=null; dx=0; axis=null; locked=false;
+  }
+  document.addEventListener('touchstart', onStart, {passive:true});
+  document.addEventListener('touchmove', onMove, {passive:false});
+  document.addEventListener('touchend', onEnd);
+  document.addEventListener('touchcancel', onEnd);
+})();
+
+/* ===========================================================
+   LIVE COACH ↔ RIDER PAIRING (V2)
+   =========================================================== */
+(function(){
+  const API_BASE = '/api/coach';
+  const WS_BASE  = (location.protocol==='https:'?'wss:':'ws:') + '//' + location.host + '/api/coach/ws';
+
+  // ---------- Shared helpers ----------
+  function fmtTime(ms){
+    if(ms==null||!isFinite(ms)) return '—';
+    const t=Math.max(0,Math.floor(ms));
+    const m=Math.floor(t/60000), s=Math.floor((t%60000)/1000), d=Math.floor((t%1000)/100);
+    return (m<10?'0':'')+m+':'+(s<10?'0':'')+s+'.'+d;
+  }
+  function fmtDelta(ms){
+    if(ms==null||!isFinite(ms)) return '—';
+    const sign = ms>0?'+':'';
+    const t=Math.abs(ms);
+    const s=Math.floor(t/1000), d=Math.floor((t%1000)/10);
+    return sign + (ms>0?'':'-') + s + '.' + (d<10?'0':'') + d;
+  }
+  function safeToast(msg){ try{ window.showToast && window.showToast(msg); }catch(_){} }
+
+  // ---------- COACH SIDE ----------
+  const coach = { code:null, sessionId:null, ws:null, riders:new Map(), pingTimer:null };
+
+  window.liveCoachStart = async function(){
+    if(coach.code) return;
+    let payload = { trackName: '', startLine: null, splits: [], discipline: 'cross' };
+    try {
+      const sl = window.state && window.state.startLine;
+      if(sl && Array.isArray(sl.points) && sl.points.length===2){
+        payload.startLine = { points: sl.points.map(p=>({lat:p.lat,lng:p.lng})) };
+      }
+      if(window.state && Array.isArray(window.state.splits)){
+        payload.splits = window.state.splits.map(p=>({lat:p.lat,lng:p.lng}));
+      }
+      payload.trackName = (window.state && (window.state.trackName || (window.state.profile&&window.state.profile.trackName))) || '';
+    } catch(_){}
+    const btn = document.getElementById('liveCreateBtn');
+    if(btn){ btn.disabled=true; btn.textContent='Skapar…'; }
+    try{
+      const r = await fetch(API_BASE+'/sessions',{
+        method:'POST', headers:{'content-type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const data = await r.json();
+      coach.code = data.code; coach.sessionId = data.sessionId || data.id || data.code;
+      renderCoachLive();
+      coachWsConnect();
+      safeToast('Live-pass skapat: '+coach.code);
+    }catch(e){
+      console.error('liveCoachStart failed', e);
+      safeToast('Kunde inte skapa live-pass');
+      if(btn){ btn.disabled=false; btn.textContent='🚀 Skapa live-pass'; }
+    }
+  };
+
+  function coachWsConnect(){
+    if(!coach.code) return;
+    try { if(coach.ws) coach.ws.close(); } catch(_){}
+    const ws = new WebSocket(WS_BASE + '?code=' + encodeURIComponent(coach.code) + '&role=coach');
+    coach.ws = ws;
+    setLiveStatus('ANSLUTER…','#444','#bbb');
+    ws.onopen = ()=> {
+      setLiveStatus('LIVE','#16a34a','#fff');
+      clearInterval(coach.pingTimer);
+      coach.pingTimer = setInterval(()=>{ try{ ws.send(JSON.stringify({type:'ping'})); }catch(_){} }, 25000);
+    };
+    ws.onclose = (ev)=> {
+      setLiveStatus('FRÅNKOPPLAD','#7f1d1d','#fff');
+      clearInterval(coach.pingTimer);
+      // Don't reconnect if server explicitly rejected (1008) or session ended
+      if(coach.code && ev && ev.code !== 1008 && ev.code !== 1000){
+        setTimeout(coachWsConnect, 2000);
+      }
+    };
+    ws.onerror = ()=> setLiveStatus('FEL','#7f1d1d','#fff');
+    ws.onmessage = (ev)=>{
+      let m; try{ m=JSON.parse(ev.data); }catch(_){ return; }
+      handleCoachMsg(m);
+    };
+  }
+
+  function handleCoachMsg(m){
+    if(m.type==='snapshot'){
+      const sess = m.session || m;
+      coach.riders.clear();
+      (sess.riders||[]).forEach(r=> coach.riders.set(r.id, normalizeRider(r)));
+    } else if(m.type==='rider-joined' && m.rider){
+      coach.riders.set(m.rider.id, normalizeRider(m.rider));
+      safeToast('🟢 '+m.rider.name+' anslöt');
+    } else if(m.type==='rider-left'){
+      const r = coach.riders.get(m.riderId);
+      if(r){ r.connected=false; r.status='offline'; }
+    } else if(m.type==='rider-status'){
+      const r = coach.riders.get(m.riderId);
+      if(r){
+        r.status = m.status;
+        r.connected = m.status === 'online';
+      }
+    } else if(m.type==='lap'){
+      const r = coach.riders.get(m.riderId);
+      if(r && m.lap){
+        r.laps = r.laps || [];
+        r.laps.push(m.lap);
+        if(r.bestMs==null || m.lap.time < r.bestMs) r.bestMs = (typeof m.bestMs==='number'?m.bestMs:m.lap.time);
+        r.lastMs = m.lap.time;
+      }
+    }
+    renderCoachRiders();
+  }
+
+  function normalizeRider(r){
+    const status = r.status || (r.connected===false?'offline':'online');
+    const laps = r.laps||[];
+    return {
+      id: r.id, name: r.name||'Förare', number: r.number||'',
+      status, connected: status === 'online',
+      laps,
+      bestMs: r.bestMs!=null ? r.bestMs : (laps.length? Math.min(...laps.map(l=>l.time)):null),
+      lastMs: r.lastMs!=null ? r.lastMs : (laps.length? laps[laps.length-1].time:null)
+    };
+  }
+
+  function setLiveStatus(text, bg, color){
+    const el = document.getElementById('liveStatusPill');
+    if(!el) return;
+    el.textContent = text;
+    el.style.background = bg;
+    el.style.color = color;
+  }
+
+  function renderCoachLive(){
+    const info = document.getElementById('liveSessionInfo');
+    const before = document.getElementById('liveBeforeStart');
+    const btn = document.getElementById('liveCreateBtn');
+    if(!coach.code){
+      info.style.display='none';
+      before.style.display='';
+      btn.style.display='';
+      btn.disabled=false; btn.textContent='🚀 Skapa live-pass';
+      return;
+    }
+    info.style.display='';
+    before.style.display='none';
+    btn.style.display='none';
+    document.getElementById('liveCodeDisplay').textContent = coach.code;
+    const url = location.origin + location.pathname.replace(/[^/]+$/,'') + '?join='+coach.code;
+    document.getElementById('liveJoinUrl').textContent = url;
+    const qrBox = document.getElementById('liveQrBox');
+    qrBox.innerHTML='';
+    if(window.QRCode && QRCode.toCanvas){
+      const c = document.createElement('canvas');
+      qrBox.appendChild(c);
+      QRCode.toCanvas(c, url, {width:128, margin:1, color:{dark:'#000',light:'#fff'}}, ()=>{});
+    } else {
+      qrBox.textContent = '–';
+    }
+    renderCoachRiders();
+  }
+
+  function renderCoachRiders(){
+    const list = document.getElementById('liveRidersList');
+    const cnt = document.getElementById('liveRiderCount');
+    if(!list||!cnt) return;
+    const arr = Array.from(coach.riders.values());
+    cnt.textContent = arr.filter(r=>r.connected).length + ' anslutna';
+    if(!arr.length){
+      list.innerHTML = '<div style="padding:14px;border:1px dashed #2a2a2a;border-radius:10px;color:#9ca3af;font-size:13px;text-align:center">Väntar på att förare ska ansluta…</div>';
+      return;
+    }
+    list.innerHTML = arr.map(r=>{
+      const dot = r.connected ? '#16a34a' : '#52525b';
+      const last = fmtTime(r.lastMs);
+      const best = fmtTime(r.bestMs);
+      const lapN = (r.laps||[]).length;
+      return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:#0c0c0c;border:1px solid #1a1a1a;border-radius:10px">
+        <span style="width:8px;height:8px;border-radius:50%;background:${dot};box-shadow:0 0 6px ${dot}"></span>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHTML(r.name)}${r.number?'  #'+escapeHTML(r.number):''}</div>
+          <div style="font-size:11px;color:#9ca3af">Varv ${lapN} · Senast ${last}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:10px;color:#9ca3af;letter-spacing:1px">BÄSTA</div>
+          <div style="font-family:var(--mono);font-weight:800;color:#16a34a">${best}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function escapeHTML(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  window.liveCoachStop = async function(){
+    if(!coach.code) return;
+    if(!confirm('Avsluta live-passet? Förarna kopplas från.')) return;
+    try { await fetch(API_BASE+'/sessions/'+coach.code, {method:'DELETE'}); } catch(_){}
+    try { coach.ws && coach.ws.close(); } catch(_){}
+    clearInterval(coach.pingTimer);
+    coach.code=null; coach.sessionId=null; coach.ws=null; coach.riders.clear();
+    setLiveStatus('EJ STARTAT','#333','#bbb');
+    renderCoachLive();
+  };
+
+  window.liveCoachShare = async function(){
+    if(!coach.code) return;
+    const url = document.getElementById('liveJoinUrl').textContent;
+    if(navigator.share){
+      try{ await navigator.share({title:'MotoCoach live-pass', text:'Anslut till tränaren', url}); return; }catch(_){}
+    }
+    try{ await navigator.clipboard.writeText(url); safeToast('Länk kopierad'); }catch(_){ safeToast(url); }
+  };
+  window.liveCoachCopyCode = async function(){
+    if(!coach.code) return;
+    try{ await navigator.clipboard.writeText(coach.code); safeToast('Kod kopierad'); }catch(_){ safeToast(coach.code); }
+  };
+
+  // ---------- RIDER SIDE ----------
+  const rider = {
+    code:null, riderId:null, name:null, ws:null, track:null,
+    laps:[], bestMs:null, lastMs:null,
+    lapStartTs:null, currentTimer:null,
+    gpsWatch:null, lastSide:null, lastDist:null, lastCrossTs:0, lastPos:null,
+    pingTimer:null, voiceOk:true
+  };
+
+  function showRiderJoin(prefillCode){
+    document.getElementById('riderJoinOverlay').style.display='block';
+    if(prefillCode){
+      const c = document.getElementById('riderJoinCode');
+      c.value = prefillCode;
+    }
+    setTimeout(()=>{
+      const nameEl = document.getElementById('riderJoinName');
+      try{
+        const saved = localStorage.getItem('mc_v2_rider_name');
+        if(saved) nameEl.value = saved;
+      }catch(_){}
+      (nameEl.value? document.getElementById('riderJoinBtn'): nameEl).focus();
+    }, 50);
+  }
+
+  window.riderJoinCancel = function(){
+    document.getElementById('riderJoinOverlay').style.display='none';
+    if(history.replaceState){
+      const u = new URL(location.href); u.searchParams.delete('join');
+      history.replaceState({}, '', u.toString());
+    }
+  };
+
+  window.riderJoinSubmit = async function(){
+    const code = (document.getElementById('riderJoinCode').value||'').replace(/\D+/g,'').slice(0,5);
+    const name = (document.getElementById('riderJoinName').value||'').trim();
+    const err = document.getElementById('riderJoinError');
+    err.style.display='none';
+    if(code.length<4){ err.textContent='Ange en giltig kod (4 siffror)'; err.style.display='block'; return; }
+    if(!name){ err.textContent='Ange ditt namn'; err.style.display='block'; return; }
+    const btn = document.getElementById('riderJoinBtn');
+    btn.disabled=true; btn.textContent='ANSLUTER…';
+    try{
+      const r = await fetch(API_BASE+'/sessions/'+code+'/riders', {
+        method:'POST', headers:{'content-type':'application/json'},
+        body: JSON.stringify({ name, number: (window.state&&window.state.profile&&window.state.profile.number)||'' })
+      });
+      if(!r.ok){
+        const t = await r.text().catch(()=> '');
+        throw new Error(r.status===404?'Sessionen hittades inte':(t||'Fel'));
+      }
+      const data = await r.json();
+      rider.code = code; rider.riderId = data.riderId || data.id; rider.name = name;
+      rider.track = data.track || null;
+      try{ localStorage.setItem('mc_v2_rider_name', name); }catch(_){}
+      document.getElementById('riderJoinOverlay').style.display='none';
+      enterRiderLive();
+    }catch(e){
+      err.textContent = (e&&e.message)||'Kunde inte ansluta';
+      err.style.display='block';
+    } finally {
+      btn.disabled=false; btn.textContent='ANSLUT →';
+    }
+  };
+
+  function enterRiderLive(){
+    document.getElementById('riderLiveView').style.display='block';
+    document.getElementById('riderLiveName').textContent = rider.name + (rider.code?'  ·  pass '+rider.code:'');
+    document.getElementById('riderLiveTrack').textContent = (rider.track && (rider.track.name || rider.track.trackName)) || 'Väntar på bandata…';
+    riderWsConnect();
+    riderStartGPS();
+    // unlock voice on first user gesture (already had one with submit click)
+    speakRider('Ansluten till tränaren');
+    // animate current lap clock
+    if(rider.currentTimer) clearInterval(rider.currentTimer);
+    rider.currentTimer = setInterval(updateRiderClock, 100);
+  }
+
+  function updateRiderClock(){
+    const el = document.getElementById('riderBigTime');
+    if(!el) return;
+    if(rider.lapStartTs==null){ el.textContent='00:00.0'; return; }
+    el.textContent = fmtTime(Date.now() - rider.lapStartTs);
+  }
+
+  function riderWsConnect(){
+    if(!rider.code||!rider.riderId) return;
+    try{ if(rider.ws) rider.ws.close(); }catch(_){}
+    const ws = new WebSocket(WS_BASE + '?code='+encodeURIComponent(rider.code) + '&role=rider&riderId='+encodeURIComponent(rider.riderId));
+    rider.ws = ws;
+    setRiderStatus('ANSLUTER…','#444');
+    ws.onopen = ()=> {
+      setRiderStatus('ANSLUTEN','#16a34a');
+      clearInterval(rider.pingTimer);
+      rider.pingTimer = setInterval(()=>{ try{ ws.send(JSON.stringify({type:'ping'})); }catch(_){} }, 25000);
+    };
+    ws.onclose = (ev)=> {
+      setRiderStatus('OFFLINE','#7f1d1d');
+      clearInterval(rider.pingTimer);
+      if(ev && (ev.code === 1008 || (ev.reason||'').indexOf('session_not_found')>=0)){
+        safeToast('Tränaren avslutade passet');
+        riderLeave();
+        return;
+      }
+      if(rider.code) setTimeout(riderWsConnect, 2000);
+    };
+    ws.onmessage = (ev)=>{
+      let m; try{ m=JSON.parse(ev.data); }catch(_){ return; }
+      if(m.type==='snapshot' && m.session){
+        if(m.session.track) {
+          rider.track = m.session.track;
+          document.getElementById('riderLiveTrack').textContent = m.session.track.trackName || m.session.track.name || 'Banan';
+        }
+      } else if(m.type==='track' && m.track){
+        rider.track = m.track;
+        document.getElementById('riderLiveTrack').textContent = m.track.trackName || m.track.name || 'Banan';
+      } else if(m.type==='coach-msg' && m.text && (!m.to || m.to===rider.riderId)){
+        safeToast('🎙 '+m.text);
+        speakRider(m.text);
+      } else if(m.type==='error'){
+        safeToast('Fel: '+(m.error||'okänt'));
+      }
+    };
+  }
+
+  function setRiderStatus(text, bg){
+    const el = document.getElementById('riderLiveStatus');
+    if(!el) return;
+    el.textContent = text; el.style.background = bg;
+  }
+
+  function speakRider(text){
+    try{
+      if(!('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'sv-SE'; u.rate = 1.0;
+      window.speechSynthesis.speak(u);
+    }catch(_){}
+  }
+
+  // ---- Rider GPS + lap detection (mirrors main app's segment-cross logic) ----
+  function riderStartGPS(){
+    const st = document.getElementById('riderGpsStatus');
+    if(!('geolocation' in navigator)){ st.textContent='📡 GPS stöds ej'; return; }
+    st.textContent='📡 Väntar på GPS…';
+    try{
+      rider.gpsWatch = navigator.geolocation.watchPosition(
+        pos => {
+          st.textContent = '📡 ±'+Math.round(pos.coords.accuracy)+'m';
+          riderOnPos(pos.coords.latitude, pos.coords.longitude, pos.timestamp||Date.now());
+        },
+        err => { st.textContent = '📡 Fel: '+(err.message||err.code); },
+        { enableHighAccuracy:true, maximumAge:500, timeout:15000 }
+      );
+    }catch(e){ st.textContent='📡 Fel'; }
+  }
+
+  function riderOnPos(lat,lng,ts){
+    rider.lastPos={lat,lng,ts};
+    const sl = rider.track && rider.track.startLine;
+    if(!sl || !Array.isArray(sl.points) || sl.points.length<2) return;
+    const p1 = sl.points[0], p2 = sl.points[1];
+    if(!p1 || !p2 || typeof p1.lat!=='number' || typeof p2.lat!=='number') return;
+    const side = localSideOfLine(p1,p2,{lat,lng});
+    const distSeg = localDistToSegment(p1,p2,{lat,lng});
+    const now = ts;
+    const COOLDOWN = 8000;
+    const cdLeft = Math.max(0, COOLDOWN - (now - rider.lastCrossTs));
+    if(cdLeft>0){ if(side!==0){ rider.lastSide=side; rider.lastDist=distSeg; } return; }
+    if(distSeg>100){ rider.lastSide=null; rider.lastDist=null; return; }
+    if(rider.lastSide!==null && side!==0 && side!==rider.lastSide){
+      const minDist = Math.min(distSeg, rider.lastDist!=null?rider.lastDist:Infinity);
+      if(minDist<25){
+        rider.lastCrossTs = now;
+        riderOnLapCross(now);
+      }
+    }
+    if(side!==0){ rider.lastSide=side; rider.lastDist=distSeg; }
+  }
+
+  function localSideOfLine(p1,p2,p){
+    const v = (p2.lng-p1.lng)*(p.lat-p1.lat) - (p2.lat-p1.lat)*(p.lng-p1.lng);
+    return v>1e-12?1:(v<-1e-12?-1:0);
+  }
+  function localDistToSegment(p1,p2,p){
+    // approximate planar in metres
+    const toM = (a,b)=> {
+      const R=6371000, la1=a.lat*Math.PI/180, la2=b.lat*Math.PI/180;
+      const dLa=(b.lat-a.lat)*Math.PI/180, dLo=(b.lng-a.lng)*Math.PI/180;
+      const x = Math.sin(dLa/2)**2 + Math.cos(la1)*Math.cos(la2)*Math.sin(dLo/2)**2;
+      return 2*R*Math.asin(Math.sqrt(x));
+    };
+    // project crudely
+    const ax = 0, ay = 0;
+    const bx = (p2.lng-p1.lng)*111320*Math.cos(p1.lat*Math.PI/180);
+    const by = (p2.lat-p1.lat)*110540;
+    const px = (p.lng-p1.lng)*111320*Math.cos(p1.lat*Math.PI/180);
+    const py = (p.lat-p1.lat)*110540;
+    const dx = bx-ax, dy = by-ay;
+    const len2 = dx*dx+dy*dy;
+    let t = len2>0 ? ((px-ax)*dx + (py-ay)*dy)/len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const cx = ax + t*dx, cy = ay + t*dy;
+    return Math.hypot(px-cx, py-cy);
+  }
+
+  function riderOnLapCross(now){
+    if(rider.lapStartTs==null){
+      rider.lapStartTs = now;
+      safeToast('🏁 Tidtagning startad');
+      speakRider('Tidtagning startad');
+      return;
+    }
+    const ms = now - rider.lapStartTs;
+    rider.lapStartTs = now;
+    const lap = { n: rider.laps.length+1, time: ms, splits: [], ts: now };
+    rider.laps.push(lap);
+    rider.lastMs = ms;
+    let isBest = false;
+    if(rider.bestMs==null || ms < rider.bestMs){ rider.bestMs = ms; isBest = true; }
+    renderRiderPanel();
+    // send to coach
+    try{ rider.ws && rider.ws.readyState===1 && rider.ws.send(JSON.stringify({type:'lap', lap})); }catch(_){}
+    // flash + voice
+    flashCrossing();
+    const t = fmtTime(ms);
+    if(isBest && rider.laps.length>1){
+      speakRider('Nytt bästa varv: '+t.replace('.',' komma ').replace(':',' minuter '));
+    } else {
+      speakRider('Varv '+lap.n+': '+t.replace('.',' komma ').replace(':',' minuter '));
+    }
+  }
+
+  function flashCrossing(){
+    const el = document.getElementById('crossingFlash');
+    if(!el) return;
+    el.style.display='block'; el.style.opacity='1';
+    setTimeout(()=>{ el.style.opacity='0'; setTimeout(()=> el.style.display='none', 400); }, 200);
+  }
+
+  function renderRiderPanel(){
+    document.getElementById('riderLapCount').textContent = rider.laps.length;
+    document.getElementById('riderBest').textContent = fmtTime(rider.bestMs);
+    document.getElementById('riderLast').textContent = fmtTime(rider.lastMs);
+    const delta = (rider.bestMs!=null && rider.lastMs!=null) ? (rider.lastMs - rider.bestMs) : null;
+    const dEl = document.getElementById('riderDelta');
+    if(delta==null){ dEl.textContent='– vs bästa'; dEl.style.color='#9ca3af'; }
+    else { dEl.textContent = fmtDelta(delta) + ' vs bästa'; dEl.style.color = delta<=0?'#16a34a':'#dc2626'; }
+    const list = document.getElementById('riderLapList');
+    const rows = rider.laps.slice().reverse().slice(0,8);
+    if(!rows.length){ list.innerHTML='<div style="padding:12px;border:1px dashed #2a2a2a;border-radius:10px;color:#9ca3af;font-size:13px;text-align:center">Inga varv ännu – kör över startlinjen för att starta</div>'; return; }
+    list.innerHTML = rows.map(l=>{
+      const isBest = (l.time===rider.bestMs);
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#0c0c0c;border:1px solid #1a1a1a;border-radius:10px">
+        <span style="font-weight:700">Varv ${l.n}</span>
+        <span style="font-family:var(--mono);font-weight:800;color:${isBest?'#16a34a':'#fff'}">${fmtTime(l.time)}${isBest?'  ★':''}</span>
+      </div>`;
+    }).join('');
+  }
+
+  window.riderLeave = async function(){
+    if(rider.code && rider.riderId){
+      try{ await fetch(API_BASE+'/sessions/'+rider.code+'/riders/'+rider.riderId, {method:'DELETE'}); }catch(_){}
+    }
+    try{ rider.ws && rider.ws.close(); }catch(_){}
+    clearInterval(rider.pingTimer);
+    if(rider.gpsWatch!=null && navigator.geolocation && navigator.geolocation.clearWatch){
+      try{ navigator.geolocation.clearWatch(rider.gpsWatch); }catch(_){}
+    }
+    if(rider.currentTimer) clearInterval(rider.currentTimer);
+    rider.code=null; rider.riderId=null; rider.ws=null; rider.gpsWatch=null;
+    rider.laps=[]; rider.bestMs=null; rider.lastMs=null; rider.lapStartTs=null;
+    document.getElementById('riderLiveView').style.display='none';
+    if(history.replaceState){
+      const u = new URL(location.href); u.searchParams.delete('join');
+      history.replaceState({}, '', u.toString());
+    }
+  };
+
+  // ---------- Boot: detect ?join= and offer join overlay ----------
+  function bootDetectJoin(){
+    const u = new URL(location.href);
+    const joinParam = u.searchParams.get('join') || (location.hash.match(/join=(\d{4,5})/)||[])[1];
+    if(joinParam){ showRiderJoin(joinParam.replace(/\D+/g,'').slice(0,5)); }
+  }
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded', bootDetectJoin);
+  } else { bootDetectJoin(); }
+
+  // expose join opener for a manual entry button later
+  window.openRiderJoin = ()=> showRiderJoin('');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/v2/"
+title = "MotoCoach V2"
+version = "1.0.0"
+id = "artifacts/motocoach-v2"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/v2/" ]
+localPort = 24463
+
+[services.development]
+run = "pnpm --filter @workspace/motocoach-v2 run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/motocoach-v2", "run", "build" ]
+publicDir = "artifacts/motocoach-v2/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24463"
+BASE_PATH = "/v2/"
