@@ -505,11 +505,12 @@
     </div>
   </div>
 
-  <div id="coachConfigTop" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+  <details id="coachConfigTop" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px;color:#fff">
+    <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;margin-bottom:0">
       <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ TRÄNAR-INSTÄLLNINGAR</div>
-      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">döljs vid sessionsstart</div>
-    </div>
+      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">tryck för att öppna ▾</div>
+    </summary>
+    <div style="height:10px"></div>
 
     <div class="meta-card" style="background:#111;border-color:#2a2a2a">
       <div class="meta-field">
@@ -553,7 +554,7 @@
         <input class="field-input" type="text" id="cv-totalCallout" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
       </div>
     </details>
-  </div>
+  </details>
 
   <div class="timer-card" style="text-align:center">
     <div class="timer-label" id="coachClockLabel">PASS-KLOCKA</div>
