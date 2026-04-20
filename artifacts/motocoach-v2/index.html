@@ -302,6 +302,21 @@
 </head>
 <body>
 
+<div id="splashIntro" style="position:fixed;inset:0;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none">
+  <div id="splashLogo" style="font-family:'Inter',-apple-system,sans-serif;font-weight:900;font-size:13vw;letter-spacing:-0.04em;color:#fff;opacity:0;transform:translateX(-110vw);white-space:nowrap;line-height:1">moto<span style="color:#dc2626">coach</span></div>
+</div>
+<style>
+@keyframes splashSweep {
+  0%   { opacity:0; transform:translateX(-110vw) skewX(-12deg); }
+  35%  { opacity:1; transform:translateX(0) skewX(-12deg); }
+  60%  { opacity:1; transform:translateX(0) skewX(0deg); }
+  100% { opacity:0; transform:translateX(20vw) skewX(0deg); }
+}
+@keyframes splashFade { to { opacity:0; visibility:hidden; } }
+#splashIntro { animation: splashFade 0.3s ease 1.7s forwards; }
+#splashLogo  { animation: splashSweep 1.7s cubic-bezier(.2,.8,.2,1) forwards; }
+</style>
+
 <div class="header">
   <div class="logo">moto<span>coach</span></div>
   <div class="gps-pill" onclick="requestGPS()">
