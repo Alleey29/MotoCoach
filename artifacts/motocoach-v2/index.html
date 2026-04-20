@@ -398,7 +398,7 @@
     <div id="crossDebug" style="display:none"><span id="crossDebugText">–</span></div>
   </div>
 
-  <div style="margin-top:24px;padding:18px;background:var(--red);border:2px solid #000;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,0.25)">
+  <div id="riderJoinCard" style="margin-top:24px;padding:18px;background:var(--red);border:2px solid #000;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,0.25)">
     <div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#000;margin-bottom:10px">📡 ÄR DU FÖRARE?</div>
     <div style="font-size:13px;color:#fff;line-height:1.5;margin-bottom:14px">
       Har du fått en 4-siffrig kod av din tränare? Anslut till live-passet här.
@@ -1209,14 +1209,11 @@ function startSession() {
   const sname=(nameEl?.value||'').trim();
   const bikeId=bikeEl?.value||'';
   if(!sname) { showToast('Fyll i sessionsnamn först'); nameEl?.focus(); return; }
-  if(!bikeId) {
-    if(!state.profile.bikes.length) { showToast('Lägg till en motorcykel i Inställn. först'); switchTab('settings'); return; }
-    showToast('Välj motorcykel först'); bikeEl?.focus(); return;
-  }
   snapshotSessionVoice();
   state.session=true; state.waitingForFirstCrossing=true; state.lapTimes=[]; state.lapSplits=[]; state.bestLap=null; state.lapStart=null; state.sessionStart=null; state.nextTotalCalloutIndex=0;
   const cfg=document.getElementById('sessionConfig'); if(cfg) cfg.style.display='none';
   const cfgTop=document.getElementById('sessionConfigTop'); if(cfgTop) cfgTop.style.display='none';
+  const rj=document.getElementById('riderJoinCard'); if(rj) rj.style.display='none';
   state.recordedPath=[]; state.sessionRunStart=Date.now();
   const sel=document.getElementById('bikeSelectTop'); if(sel) state.selectedBikeId=sel.value||state.selectedBikeId||null;
   state.currentLapSplits=[]; state.previousLapSplits=[];
