@@ -173,7 +173,10 @@
 
   /* MAP */
   #map { flex:1; min-height:0; background:var(--surface-2); }
-  .map-panel { background:var(--surface); border-top:1px solid var(--border); padding:14px 16px calc(var(--safe-bottom) + 14px); flex-shrink:0; }
+  .map-panel { background:var(--surface); border-top:1px solid var(--border); padding:8px 12px calc(var(--safe-bottom) + 8px); flex-shrink:0; max-height:42vh; overflow-y:auto; }
+  .map-panel .map-instr { font-size:11px; margin:6px 0; }
+  .map-panel .map-btn { padding:8px 6px; font-size:11px; }
+  .map-panel .map-btns { gap:6px; }
   .calib-master { width:100%; padding:14px; border:none; border-radius:14px; font-size:13px; font-weight:700; letter-spacing:0.4px; text-transform:uppercase; transition:all 0.15s; margin-bottom:10px; }
   .calib-master.uncal { background:var(--red); color:#fff; }
   .calib-master.uncal:active { background:var(--red-dark); }
@@ -407,27 +410,32 @@
 <div class="view" id="view-map">
   <div id="map"></div>
   <div class="map-panel">
-    <button id="calibMasterBtn" class="calib-master uncal" onclick="startCalibration()">📡 Kalibrera GPS</button>
+    <button id="calibMasterBtn" class="calib-master uncal" onclick="startCalibration()" style="padding:8px;font-size:12px">📡 Kalibrera GPS</button>
     <div id="drawModeBadge" style="display:none">
       <div class="draw-mode-badge"><div class="draw-dot"></div> Ritläge – tap på kartan för att sätta linje</div>
     </div>
-    <div class="map-instr" id="mapInstrText">Kalibrera GPS först. Rita sedan en <strong>röd startlinje</strong> och upp till <strong>tre mellantider</strong>.</div>
-    <div class="line-coord-list" id="lineCoordList"></div>
-    <div class="map-btns">
+    <div class="map-btns" style="margin-top:6px">
       <button class="map-btn map-btn-start" id="drawStartBtn" onclick="startDrawStartLine()" disabled>Startlinje</button>
       <button class="map-btn map-btn-split" id="drawSplitBtn" onclick="startDrawSplitLine()" disabled>+ Mellantid</button>
       <button class="map-btn map-btn-secondary" onclick="centerOnMe()">📡 Centrera</button>
-      <button class="map-btn map-btn-danger" onclick="clearAllLines()">✕ Rensa allt</button>
-      <button class="map-btn map-btn-secondary" onclick="saveCurrentTrackPreset()">💾 Spara bana</button>
     </div>
-    <div style="display:flex;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px;margin-top:10px">
-      <button id="discCross" type="button" onclick="setTrackDiscipline('cross')" style="flex:1;padding:10px;border:none;border-radius:8px;background:var(--red);color:#fff;font-weight:700;font-size:12px;letter-spacing:1.5px;cursor:pointer">CROSS</button>
-      <button id="discEnduro" type="button" onclick="setTrackDiscipline('enduro')" style="flex:1;padding:10px;border:none;border-radius:8px;background:transparent;color:var(--text-2);font-weight:700;font-size:12px;letter-spacing:1.5px;cursor:pointer">ENDURO</button>
-    </div>
-    <select class="map-btn map-btn-secondary" id="trackPresetSelect" onchange="onTrackPresetSelect(this)" style="width:100%;margin-top:8px;appearance:none;-webkit-appearance:none;cursor:pointer;font-weight:700;text-align:center;text-align-last:center;padding-right:24px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat"><option value="">📂 Ladda bana…</option></select>
-    <div style="display:flex;gap:8px;margin-top:14px">
-      <button onclick="switchTab('session')" style="flex:1;padding:14px;border:1px solid rgba(22,163,74,0.55);border-radius:12px;background:rgba(22,163,74,0.18);color:#16a34a;font-weight:700;font-size:13px;letter-spacing:1px;cursor:pointer">✓ KLAR – SESSION VY</button>
-      <button onclick="switchTab('coach')" style="flex:1;padding:14px;border:1px solid rgba(220,38,38,0.55);border-radius:12px;background:rgba(220,38,38,0.18);color:#dc2626;font-weight:700;font-size:13px;letter-spacing:1px;cursor:pointer">✓ KLAR – TRÄNAR VY</button>
+    <details style="margin-top:6px">
+      <summary style="cursor:pointer;list-style:none;font-size:11px;font-weight:700;color:var(--text-2);letter-spacing:1px;padding:6px 0">⚙ MER ▾</summary>
+      <div class="map-instr" id="mapInstrText">Kalibrera GPS först. Rita sedan en <strong>röd startlinje</strong> och upp till <strong>tre mellantider</strong>.</div>
+      <div class="line-coord-list" id="lineCoordList"></div>
+      <div class="map-btns">
+        <button class="map-btn map-btn-danger" onclick="clearAllLines()">✕ Rensa allt</button>
+        <button class="map-btn map-btn-secondary" onclick="saveCurrentTrackPreset()">💾 Spara bana</button>
+      </div>
+      <div style="display:flex;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:4px;margin-top:6px">
+        <button id="discCross" type="button" onclick="setTrackDiscipline('cross')" style="flex:1;padding:7px;border:none;border-radius:7px;background:var(--red);color:#fff;font-weight:700;font-size:11px;letter-spacing:1px;cursor:pointer">CROSS</button>
+        <button id="discEnduro" type="button" onclick="setTrackDiscipline('enduro')" style="flex:1;padding:7px;border:none;border-radius:7px;background:transparent;color:var(--text-2);font-weight:700;font-size:11px;letter-spacing:1px;cursor:pointer">ENDURO</button>
+      </div>
+      <select class="map-btn map-btn-secondary" id="trackPresetSelect" onchange="onTrackPresetSelect(this)" style="width:100%;margin-top:6px;appearance:none;-webkit-appearance:none;cursor:pointer;font-weight:700;text-align:center;text-align-last:center;padding-right:20px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 12px) 50%,calc(100% - 8px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat"><option value="">📂 Ladda bana…</option></select>
+    </details>
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <button onclick="switchTab('session')" style="flex:1;padding:10px;border:1px solid rgba(22,163,74,0.55);border-radius:10px;background:rgba(22,163,74,0.18);color:#16a34a;font-weight:700;font-size:11px;letter-spacing:0.5px;cursor:pointer">✓ SESSION VY</button>
+      <button onclick="switchTab('coach')" style="flex:1;padding:10px;border:1px solid rgba(220,38,38,0.55);border-radius:10px;background:rgba(220,38,38,0.18);color:#dc2626;font-weight:700;font-size:11px;letter-spacing:0.5px;cursor:pointer">✓ TRÄNAR VY</button>
     </div>
   </div>
 </div>
