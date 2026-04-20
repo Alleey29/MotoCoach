@@ -372,19 +372,17 @@
   <div class="lap-section-title">Varvtider</div>
   <div id="lapList"><div class="empty-state">Starta en session för att börja mäta</div></div>
 
-  <div id="sessionConfig" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-top:14px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ RÖST & LINJE</div>
-      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">döljs vid sessionsstart</div>
-    </div>
-    <div class="line-status" style="background:#111;border-color:#2a2a2a;color:#fff">
-      <div class="line-dot unset" id="lineDot"></div>
-      <div class="line-text" id="lineText" style="color:#fff">Ingen startlinje – gå till <strong>Karta</strong></div>
-    </div>
-    <div id="crossDebug" style="display:none;background:#111;border:1px solid #2a2a2a;border-radius:12px;padding:10px 14px;margin-bottom:14px;font-family:var(--mono);font-size:11px;color:#9ca3af;line-height:1.6;white-space:pre-wrap;">
-      <span id="crossDebugText">–</span>
-    </div>
+  <div id="sessionConfig" style="display:none">
+    <div class="line-status"><div class="line-dot unset" id="lineDot"></div><div class="line-text" id="lineText"></div></div>
+    <div id="crossDebug" style="display:none"><span id="crossDebugText">–</span></div>
+  </div>
 
+  <div style="margin-top:24px;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:14px">
+    <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--text-2);margin-bottom:8px">📡 ÄR DU FÖRARE?</div>
+    <div style="font-size:13px;color:var(--text-2);line-height:1.5;margin-bottom:12px">
+      Har du fått en 4-siffrig kod av din tränare? Anslut till live-passet här.
+    </div>
+    <button class="btn btn-secondary" style="width:100%" onclick="openRiderJoin()">📡 Anslut med kod</button>
   </div>
 
 </div>
@@ -566,14 +564,6 @@
     <div id="bikesList" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;"></div>
     <button class="btn btn-secondary" style="width:100%" onclick="addBikePrompt()">+ Lägg till motorcykel</button>
   </div>
-  <div class="settings-section">
-    <div class="settings-title">Anslut till tränare</div>
-    <div style="font-size:13px;color:var(--text-2);line-height:1.5;margin-bottom:10px">
-      Är du förare och har fått en 4-siffrig kod av din tränare? Tryck här för att ansluta till live-passet.
-    </div>
-    <button class="btn btn-secondary" style="width:100%" onclick="openRiderJoin()">📡 Anslut med kod</button>
-  </div>
-
   <div class="settings-section">
     <div class="settings-title">Skärmlås</div>
     <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer">
