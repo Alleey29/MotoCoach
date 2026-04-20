@@ -564,6 +564,14 @@
     <button class="btn btn-secondary" style="width:100%" onclick="addBikePrompt()">+ Lägg till motorcykel</button>
   </div>
   <div class="settings-section">
+    <div class="settings-title">Anslut till tränare</div>
+    <div style="font-size:13px;color:var(--text-2);line-height:1.5;margin-bottom:10px">
+      Är du förare och har fått en 4-siffrig kod av din tränare? Tryck här för att ansluta till live-passet.
+    </div>
+    <button class="btn btn-secondary" style="width:100%" onclick="openRiderJoin()">📡 Anslut med kod</button>
+  </div>
+
+  <div class="settings-section">
     <div class="settings-title">Skärmlås</div>
     <label style="display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer">
       <input type="checkbox" id="lockEnabledToggle" onchange="setLockEnabled(this.checked)">
@@ -2277,6 +2285,11 @@ function setRiderTarget(id, val) {
 }
 function toggleCoachSession() {
   if(coachState.session) return stopCoachSession();
+  if(!state.startLine || !state.startLine.points || state.startLine.points.length<2) {
+    showToast('⚠ Rita en startlinje på Karta-fliken först');
+    switchTab('map');
+    return;
+  }
   if(!coachState.riders.length) { showToast('Lägg till minst en förare'); return; }
   coachState.session=true;
   coachState.sessionStart=Date.now();
