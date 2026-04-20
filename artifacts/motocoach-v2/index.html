@@ -545,11 +545,11 @@
         <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="cv-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
         <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="cv-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
         <div class="field-label">Jämför varv mot</div>
-        <select class="field-input" id="cv-comparisonMode"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option><option value="fixed">Fast måltid (per förare)</option></select>
+        <select class="field-input" id="cv-comparisonMode"><option value="best" selected>Snabbaste varv</option><option value="previous">Föregående varv</option><option value="fixed">Fast måltid (per förare)</option></select>
         <div class="field-label">Standard-måltid (används om föraren saknar egen)</div>
         <input class="field-input" type="text" id="cv-targetLap" value="" placeholder="t.ex. 1:23.4">
         <div class="field-label">Jämför mellantider mot</div>
-        <select class="field-input" id="cv-splitCmp"><option value="previous">Föregående varvs samma mellantid</option><option value="best">Snabbaste mellantid</option></select>
+        <select class="field-input" id="cv-splitCmp"><option value="best" selected>Snabbaste mellantid (samma sektion)</option><option value="previous">Föregående varvs samma mellantid</option></select>
         <div class="field-label">Säg total körtid efter minuter</div>
         <input class="field-input" type="text" id="cv-totalCallout" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
       </div>
@@ -1346,8 +1346,8 @@ function saveSessionToHistory(meta) {
   const bikeName=bike?bike.name:null;
   const runMs=meta&&meta.runMs!=null?meta.runMs:null;
   const target=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
-  const cmp=document.getElementById('comparisonModeInput')?.value||'previous';
-  const splitCmp=document.getElementById('splitCmpInput')?.value||'previous';
+  const cmp=document.getElementById('comparisonModeInput')?.value||'best';
+  const splitCmp=document.getElementById('splitCmpInput')?.value||'best';
   all.push({ id:'s'+now, ts:now, dateStr, timeStr, track, sessionName, dayNumber, laps, lapSplits, splitCount, best, avg, totalMs, snapshot, bikeName, runMs, target, cmp, splitCmp });
   try { localStorage.setItem('mc_sessions', JSON.stringify(all)); } catch(e){}
 }
@@ -1364,7 +1364,7 @@ function renderHistoryInto(containerId, filterFn) {
     const splitN=s.splitCount||0;
     const tgt=(typeof s.target==='number')?s.target:null;
     const cmp=s.cmp||(tgt!==null?'fixed':'previous');
-    const splitMode=s.splitCmp||'previous';
+    const splitMode=s.splitCmp||'best';
     const bestSplits=computeBestSplits(splitsArr, splitN);
     const lapsHtml=s.laps.map((t,i)=>{
       const isBest=t===s.best && s.laps.length>1;
@@ -1545,8 +1545,8 @@ function renderLapList() {
   }
   const minT=Math.min(...state.lapTimes);
   const tgt=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
-  const cmp=state.comparisonMode||'previous';
-  const splitMode=state.splitCmpMode||'previous';
+  const cmp=state.comparisonMode||'best';
+  const splitMode=state.splitCmpMode||'best';
   const splitN=state.splitLines.length;
   const bestSplits=computeBestSplits(state.lapSplits, splitN);
   list.innerHTML=[...state.lapTimes].reverse().map((t,ri)=>{
@@ -1864,8 +1864,8 @@ function centerOnMe() {
 
 function saveSettings() { showToast('✓ Sparat'); switchTab('session'); }
 function snapshotSessionVoice() {
-  state.comparisonMode=document.getElementById('comparisonModeInput')?.value||'previous';
-  state.splitCmpMode=document.getElementById('splitCmpInput')?.value||'previous';
+  state.comparisonMode=document.getElementById('comparisonModeInput')?.value||'best';
+  state.splitCmpMode=document.getElementById('splitCmpInput')?.value||'best';
   state.totalCalloutMinutes=parseTotalCalloutMinutes(document.getElementById('totalCalloutInput')?.value||'');
   state.targetLap=parseTargetLap(document.getElementById('targetLapInput')?.value||'');
 }
@@ -1892,8 +1892,8 @@ function loadCoachVoice() {
   let v={}; try { v=JSON.parse(localStorage.getItem('mc_voice_coach')||'{}'); } catch(e){}
   const set=(id,prop,def)=>{ const el=document.getElementById(id); if(!el) return; if(el.type==='checkbox') el.checked=v[prop]!==undefined?!!v[prop]:def; else el.value=v[prop]!==undefined?v[prop]:def; };
   set('cv-laptime','laptime',true); set('cv-delta','delta',true);
-  set('cv-comparisonMode','cmp','previous'); set('cv-totalCallout','total','10,15,20,25'); set('cv-targetLap','target','');
-  set('cv-splitCmp','splitCmp','previous');
+  set('cv-comparisonMode','cmp','best'); set('cv-totalCallout','total','10,15,20,25'); set('cv-targetLap','target','');
+  set('cv-splitCmp','splitCmp','best');
 }
 function saveCoachVoice() {
   const v={
@@ -2347,8 +2347,8 @@ function saveCoachSessionToHistory() {
   const dateStr=d.toLocaleDateString('sv-SE');
   const timeStr=d.toTimeString().substring(0,5);
   const coachTgtRaw=document.getElementById('cv-targetLap')?.value||'';
-  const cmp=document.getElementById('cv-comparisonMode')?.value||'previous';
-  const splitCmp=document.getElementById('cv-splitCmp')?.value||'previous';
+  const cmp=document.getElementById('cv-comparisonMode')?.value||'best';
+  const splitCmp=document.getElementById('cv-splitCmp')?.value||'best';
   ridersWithLaps.forEach(r=>{
     const laps=r.lapTimes.slice();
     const best=Math.min(...laps);
@@ -2380,7 +2380,7 @@ function getCoachVoiceCfg() {
   return {
     laptime:document.getElementById('cv-laptime')?.checked!==false,
     delta:document.getElementById('cv-delta')?.checked!==false,
-    cmp:document.getElementById('cv-comparisonMode')?.value||'previous',
+    cmp:document.getElementById('cv-comparisonMode')?.value||'best',
     target:parseTargetLap(document.getElementById('cv-targetLap')?.value||''),
     total:parseTotalCalloutMinutes(document.getElementById('cv-totalCallout')?.value||'')
   };
@@ -2562,7 +2562,7 @@ function renderCoachView() {
   }
   if(!list) return;
   if(!coachState.riders.length) { list.innerHTML='<div class="empty-state">Inga förare tillagda – tryck "Lägg till förare"</div>'; return; }
-  const coachCmp=document.getElementById('cv-comparisonMode')?.value||'previous';
+  const coachCmp=document.getElementById('cv-comparisonMode')?.value||'best';
   const coachTgt=parseTargetLap(document.getElementById('cv-targetLap')?.value||'');
   list.innerHTML=coachState.riders.map(r=>{
     const laps=r.lapTimes;
