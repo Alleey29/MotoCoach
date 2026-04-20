@@ -40,6 +40,8 @@
     --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
     --font: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     --mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
   }
@@ -278,6 +280,19 @@
   .theme-opt.active { border-color:var(--red); background:var(--red-soft); }
   .theme-swatch { width:40px; height:40px; border-radius:50%; box-shadow:0 1px 3px rgba(0,0,0,0.2); }
   .theme-name { font-size:12px; font-weight:600; color:var(--text); }
+
+  /* LANDSCAPE / WIDE SCREEN */
+  @media (orientation: landscape) and (max-height: 500px) {
+    #riderLiveView .rider-body { display:grid; grid-template-columns: 1.4fr 1fr; gap:14px; padding:10px 14px; align-items:start; }
+    #riderLiveView .rider-body > *:first-child { grid-column: 1; grid-row: 1 / span 4; }
+    #riderBigTime { font-size:48px !important; }
+    #riderLiveView .rider-header { padding:6px 14px; }
+    #riderLiveView .rider-header > div:first-child > div:first-child { font-size:14px; }
+    #riderLiveView .rider-header > div:first-child > div:last-child { font-size:10px; }
+  }
+  @media (min-width: 900px) {
+    .view { max-width: 900px; margin: 0 auto; }
+  }
 </style>
 </head>
 <body>
@@ -638,19 +653,20 @@
 </div>
 
 <!-- RIDER LIVE VIEW (Förarvy – egen tid + röst) -->
-<div id="riderLiveView" style="display:none;position:fixed;inset:0;z-index:99985;background:#000;color:#fff;overflow:auto">
-  <div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1a1a1a">
-    <div>
-      <div id="riderLiveName" style="font-size:18px;font-weight:800;line-height:1.1">–</div>
-      <div id="riderLiveTrack" style="font-size:12px;color:#9ca3af;margin-top:2px">–</div>
+<div id="riderLiveView" style="display:none;position:fixed;inset:0;z-index:99985;background:#000;color:#fff;overflow:auto;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)">
+  <div class="rider-header" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #1a1a1a;flex-wrap:wrap">
+    <div style="min-width:0;flex:1">
+      <div id="riderLiveName" style="font-size:16px;font-weight:800;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">–</div>
+      <div id="riderLiveTrack" style="font-size:11px;color:#9ca3af;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">–</div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px">
-      <span id="riderLiveStatus" style="font-size:10px;padding:4px 10px;border-radius:999px;background:#16a34a;color:#fff;font-weight:700;letter-spacing:0.5px">ANSLUTEN</span>
-      <button onclick="riderLeave()" title="Lämna" style="padding:6px 10px;border:1px solid #2a2a2a;border-radius:8px;background:transparent;color:#9ca3af;font-size:12px;cursor:pointer">Lämna</button>
+    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+      <span id="riderLiveStatus" style="font-size:9px;padding:4px 8px;border-radius:999px;background:#16a34a;color:#fff;font-weight:700;letter-spacing:0.5px">ANSLUTEN</span>
+      <button onclick="lockScreen()" title="Lås skärm" style="padding:6px 10px;border:1px solid #2a2a2a;border-radius:8px;background:transparent;color:#fff;font-size:14px;cursor:pointer">🔒</button>
+      <button onclick="confirmRiderLeave()" title="Lämna" style="padding:6px 10px;border:1px solid #2a2a2a;border-radius:8px;background:transparent;color:#9ca3af;font-size:12px;cursor:pointer">Lämna</button>
     </div>
   </div>
 
-  <div style="padding:18px 16px">
+  <div class="rider-body" style="padding:14px 16px">
     <div style="background:#0c0c0c;border:1px solid #1a1a1a;border-radius:18px;padding:24px 16px;text-align:center">
       <div style="font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px">AKTUELLT VARV</div>
       <div id="riderBigTime" style="font-family:var(--mono);font-size:64px;font-weight:800;line-height:1;letter-spacing:-2px">00:00.0</div>
@@ -2647,7 +2663,9 @@ function unlockScreen() {
 }
 function updateRelockBtn() {
   const btn=document.getElementById('relockBtn'); if(!btn) return;
-  const active = (state.session || (typeof coachState!=='undefined' && coachState.session));
+  const riderLive = document.getElementById('riderLiveView');
+  const riderActive = riderLive && riderLive.style.display==='block';
+  const active = (state.session || (typeof coachState!=='undefined' && coachState.session) || riderActive);
   btn.style.display = (state.lockEnabled && active && !state.locked) ? 'flex' : 'none';
   btn.style.alignItems='center'; btn.style.justifyContent='center';
 }
@@ -3388,6 +3406,9 @@ setTimeout(()=>{ let l='sv'; try { l=localStorage.getItem('mc_lang')||'sv'; } ca
     }).join('');
   }
 
+  window.confirmRiderLeave = function(){
+    if(confirm('Lämna live-passet? Din anslutning till tränaren bryts.')) window.riderLeave();
+  };
   window.riderLeave = async function(){
     if(rider.code && rider.riderId){
       try{ await fetch(API_BASE+'/sessions/'+rider.code+'/riders/'+rider.riderId, {method:'DELETE'}); }catch(_){}
