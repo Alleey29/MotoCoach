@@ -326,20 +326,6 @@
       <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">tryck för att öppna ▾</div>
     </summary>
     <div style="height:10px"></div>
-    <label style="display:flex;align-items:center;gap:10px;background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:12px 14px;margin-bottom:14px;cursor:pointer;color:#fff">
-      <input type="checkbox" id="useStructuredPass" style="width:18px;height:18px;accent-color:var(--red);cursor:pointer">
-      <span style="font-weight:600;font-size:14px">Ange pass (körtid + extra varv)</span>
-    </label>
-    <div class="meta-card" id="sessionPassCard" style="display:none;background:#111;border-color:#2a2a2a">
-      <div class="meta-field">
-        <label>Pass-längd (minuter)</label>
-        <input class="meta-input" type="number" id="sessionLengthMin" value="20" min="1" max="180" step="1">
-      </div>
-      <div class="meta-field">
-        <label>+ ANTAL VARV (+2V)</label>
-        <input class="meta-input" type="number" id="sessionExtraLaps" value="2" min="0" max="10" step="1">
-      </div>
-    </div>
     <div class="meta-card" style="background:#111;border-color:#2a2a2a">
       <div class="meta-field">
         <label>Sessionsnamn</label>
@@ -353,6 +339,20 @@
         <label>Bana</label>
         <div class="meta-input" id="trackNameDisplay" style="display:flex;align-items:center;justify-content:center;color:#9ca3af;font-style:italic">Ingen bana laddad</div>
         <input type="hidden" id="trackNameTop">
+      </div>
+    </div>
+    <label style="display:flex;align-items:center;gap:10px;background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:12px 14px;margin:14px 0;cursor:pointer;color:#fff">
+      <input type="checkbox" id="useStructuredPass" style="width:18px;height:18px;accent-color:var(--red);cursor:pointer">
+      <span style="font-weight:600;font-size:14px">Ange pass (körtid + extra varv)</span>
+    </label>
+    <div class="meta-card" id="sessionPassCard" style="display:none;background:#111;border-color:#2a2a2a">
+      <div class="meta-field">
+        <label>Pass-längd (minuter)</label>
+        <input class="meta-input" type="number" id="sessionLengthMin" value="20" min="1" max="180" step="1">
+      </div>
+      <div class="meta-field">
+        <label>+ ANTAL VARV (+2V)</label>
+        <input class="meta-input" type="number" id="sessionExtraLaps" value="2" min="0" max="10" step="1">
       </div>
     </div>
 
