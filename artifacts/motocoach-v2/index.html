@@ -362,11 +362,11 @@
         <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Varvtid</div><div class="toggle-sub">Säg tid vid varje passering</div></div><label class="toggle"><input type="checkbox" id="v-laptime" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
         <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Jämförelse</div><div class="toggle-sub">Läs upp en diff efter varvtiden</div></div><label class="toggle"><input type="checkbox" id="v-delta" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
         <div class="field-label">Jämför varv mot</div>
-        <select class="field-input" id="comparisonModeInput"><option value="previous">Föregående varv</option><option value="best">Snabbaste varv</option><option value="fixed">Fast måltid</option></select>
+        <select class="field-input" id="comparisonModeInput"><option value="best" selected>Snabbaste varv</option><option value="previous">Föregående varv</option><option value="fixed">Fast måltid</option></select>
         <div class="field-label">Måltid (används vid Fast måltid – t.ex. 1:23.4 eller 83.4)</div>
         <input class="field-input" type="text" id="targetLapInput" value="" placeholder="t.ex. 1:23.4">
         <div class="field-label">Jämför mellantider mot</div>
-        <select class="field-input" id="splitCmpInput"><option value="previous">Föregående varvs samma mellantid</option><option value="best">Snabbaste mellantid</option></select>
+        <select class="field-input" id="splitCmpInput"><option value="best" selected>Snabbaste mellantid (samma sektion)</option><option value="previous">Föregående varvs samma mellantid</option></select>
         <div class="toggle-row"><div><div class="toggle-label" style="color:#fff">Nytt personbästa</div><div class="toggle-sub">Fira när du slår rekordet</div></div><label class="toggle"><input type="checkbox" id="v-pb" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label></div>
         <div class="field-label">Säg total körtid efter minuter</div>
         <input class="field-input" type="text" id="totalCalloutInput" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
@@ -763,7 +763,7 @@
 const sectorColors=['#0ea5e9','#15803d','#f59e0b'];
 const state = {
   session:false, waitingForFirstCrossing:false, lapTimes:[], bestLap:null, lapStart:null, sessionStart:null,
-  timerInterval:null, trackName:'', comparisonMode:'previous',
+  timerInterval:null, trackName:'', comparisonMode:'best',
   totalCalloutMinutes:[10,15,20,25], nextTotalCalloutIndex:0,
   recordedPath:[], sessionRunStart:null, selectedBikeId:null,
   profile:{name:'',number:'',bikes:[]},
@@ -1873,8 +1873,8 @@ function loadSessionVoice() {
   let v={}; try { v=JSON.parse(localStorage.getItem('mc_voice_session')||'{}'); } catch(e){}
   const set=(id,prop,def)=>{ const el=document.getElementById(id); if(!el) return; if(el.type==='checkbox') el.checked=v[prop]!==undefined?!!v[prop]:def; else el.value=v[prop]!==undefined?v[prop]:def; };
   set('v-laptime','laptime',true); set('v-delta','delta',true); set('v-pb','pb',true);
-  set('comparisonModeInput','cmp','previous'); set('totalCalloutInput','total','10,15,20,25'); set('targetLapInput','target','');
-  set('splitCmpInput','splitCmp','previous');
+  set('comparisonModeInput','cmp','best'); set('totalCalloutInput','total','10,15,20,25'); set('targetLapInput','target','');
+  set('splitCmpInput','splitCmp','best');
 }
 function saveSessionVoice() {
   const v={
