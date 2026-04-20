@@ -315,11 +315,12 @@
 
 <!-- SESSION VIEW -->
 <div class="view active" id="view-session">
-  <div id="sessionConfigTop" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+  <details id="sessionConfigTop" style="background:#000;border:1px solid #2a2a2a;border-radius:14px;padding:12px;margin-bottom:14px;color:#fff">
+    <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;margin-bottom:0">
       <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;color:#fff">⚙ SESSIONS-INSTÄLLNINGAR</div>
-      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">döljs vid sessionsstart</div>
-    </div>
+      <div style="font-size:10px;color:#9ca3af;letter-spacing:0.5px">tryck för att öppna ▾</div>
+    </summary>
+    <div style="height:10px"></div>
     <label style="display:flex;align-items:center;gap:10px;background:#111;border:1px solid #2a2a2a;border-radius:14px;padding:12px 14px;margin-bottom:14px;cursor:pointer;color:#fff">
       <input type="checkbox" id="useStructuredPass" style="width:18px;height:18px;accent-color:var(--red);cursor:pointer">
       <span style="font-weight:600;font-size:14px">Ange pass (körtid + extra varv)</span>
@@ -366,7 +367,7 @@
         <input class="field-input" type="text" id="totalCalloutInput" value="10,15,20,25" placeholder="Ex: 10,15,20,25,30">
       </div>
     </details>
-  </div>
+  </details>
   <div class="timer-card">
     <div class="timer-label">Aktuellt varv</div>
     <div class="big-time" id="bigTimer">00:00.0</div>
